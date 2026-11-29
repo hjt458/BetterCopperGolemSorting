@@ -1,10 +1,10 @@
-package dev.golemsortingplus.rule;
+package dev.bettercoppergolemsorting.rule;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import dev.golemsortingplus.GolemSortingPlus;
-import dev.golemsortingplus.SortingConfig;
-import dev.golemsortingplus.sort.CreativeTabIndex;
+import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
+import dev.bettercoppergolemsorting.SortingConfig;
+import dev.bettercoppergolemsorting.sort.CreativeTabIndex;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,10 +32,10 @@ public final class RuleLoader extends SimplePreparableReloadListener<RuleSet> {
                 JsonElement root = JsonParser.parseReader(reader);
                 rules.addAll(RuleParser.parseFile(id, root));
             } catch (Exception exception) {
-                GolemSortingPlus.LOGGER.error(
+                BetterCopperGolemSorting.LOGGER.error(
                         "Skipping copper golem sorting rule file {}: {}", id, exception.toString());
                 if (SortingConfig.debug()) {
-                    GolemSortingPlus.LOGGER.error("Full rule parse failure for {}", id, exception);
+                    BetterCopperGolemSorting.LOGGER.error("Full rule parse failure for {}", id, exception);
                 }
             }
         }
@@ -52,9 +52,9 @@ public final class RuleLoader extends SimplePreparableReloadListener<RuleSet> {
         List<SortingRule> all = new ArrayList<>(explicit);
         all.addAll(auto);
         RuleManager.set(new RuleSet(all));
-        GolemSortingPlus.LOGGER.info("Loaded {} copper golem sorting rule(s)", explicit.size());
+        BetterCopperGolemSorting.LOGGER.info("Loaded {} copper golem sorting rule(s)", explicit.size());
         if (!auto.isEmpty()) {
-            GolemSortingPlus.LOGGER.info("Auto-added {} from modded creative tabs ({} total)", auto.size(), all.size());
+            BetterCopperGolemSorting.LOGGER.info("Auto-added {} from modded creative tabs ({} total)", auto.size(), all.size());
         }
     }
 }

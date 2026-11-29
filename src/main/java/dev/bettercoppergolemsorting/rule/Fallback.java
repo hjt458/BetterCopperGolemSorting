@@ -1,4 +1,4 @@
-package dev.golemsortingplus.rule;
+package dev.bettercoppergolemsorting.rule;
 
 /** What happens to the part of the held stack that the destination container cannot take. */
 public enum Fallback {

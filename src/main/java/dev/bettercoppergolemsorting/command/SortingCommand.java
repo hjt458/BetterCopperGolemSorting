@@ -1,9 +1,10 @@
-package dev.golemsortingplus.command;
+package dev.bettercoppergolemsorting.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import dev.golemsortingplus.rule.AutoTabRules;
-import dev.golemsortingplus.rule.SortingRule;
-import dev.golemsortingplus.sort.StrategyMatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import dev.bettercoppergolemsorting.rule.AutoTabRules;
+import dev.bettercoppergolemsorting.rule.SortingRule;
+import dev.bettercoppergolemsorting.sort.StrategyMatcher;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
@@ -22,7 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * {@code /golemsortingplus strategies ...} — the read side of the rule table.
+ * {@code /bettercoppergolemsorting strategies ...} — the read side of the rule table.
  *
  * <ul>
  *   <li>{@code strategies} — every strategy the main hand item belongs to;</li>
@@ -40,7 +41,13 @@ public final class SortingCommand {
     public static void register(RegisterCommandsEvent event) {
         CommandBuildContext buildContext = event.getBuildContext();
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
-        dispatcher.register(Commands.literal("golemsortingplus")
+        // The full mod id is a mouthful; register a short alias next to it.
+        dispatcher.register(root("bettercoppergolemsorting", buildContext));
+        dispatcher.register(root("bcgs", buildContext));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> root(String name, CommandBuildContext buildContext) {
+        return Commands.literal(name)
                 .then(Commands.literal("strategies")
                         .executes(context -> report(
                                 context.getSource(),
@@ -53,12 +60,12 @@ public final class SortingCommand {
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                         .executes(context -> reportBlock(
                                                 context.getSource(),
-                                                BlockPosArgument.getLoadedBlockPos(context, "pos")))))));
+                                                BlockPosArgument.getLoadedBlockPos(context, "pos"))))));
     }
 
     private static int report(CommandSourceStack source, ItemStack stack) {
         if (stack.isEmpty()) {
-            source.sendFailure(Component.literal("Hold an item, or pass one: /golemsortingplus strategies <item>"));
+            source.sendFailure(Component.literal("Hold an item, or pass one: /bettercoppergolemsorting strategies <item>"));
             return 0;
         }
         List<SortingRule> rules = StrategyMatcher.matchingRules(stack);

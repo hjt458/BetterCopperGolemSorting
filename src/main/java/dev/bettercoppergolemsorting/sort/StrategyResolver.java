@@ -1,8 +1,8 @@
-package dev.golemsortingplus.sort;
+package dev.bettercoppergolemsorting.sort;
 
-import dev.golemsortingplus.rule.RuleManager;
-import dev.golemsortingplus.rule.RuleSet;
-import dev.golemsortingplus.rule.SortingRule;
+import dev.bettercoppergolemsorting.rule.RuleManager;
+import dev.bettercoppergolemsorting.rule.RuleSet;
+import dev.bettercoppergolemsorting.rule.SortingRule;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

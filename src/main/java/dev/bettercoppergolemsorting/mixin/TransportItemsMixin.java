@@ -1,13 +1,13 @@
-package dev.golemsortingplus.mixin;
+package dev.bettercoppergolemsorting.mixin;
 
-import dev.golemsortingplus.SortingConfig;
-import dev.golemsortingplus.rule.Fallback;
-import dev.golemsortingplus.rule.RuleManager;
-import dev.golemsortingplus.rule.SortingRule;
-import dev.golemsortingplus.sort.PlacementEngine;
-import dev.golemsortingplus.sort.ReturnTracker;
-import dev.golemsortingplus.sort.StrategyResolver;
-import dev.golemsortingplus.sort.TargetFinder;
+import dev.bettercoppergolemsorting.SortingConfig;
+import dev.bettercoppergolemsorting.rule.Fallback;
+import dev.bettercoppergolemsorting.rule.RuleManager;
+import dev.bettercoppergolemsorting.rule.SortingRule;
+import dev.bettercoppergolemsorting.sort.PlacementEngine;
+import dev.bettercoppergolemsorting.sort.ReturnTracker;
+import dev.bettercoppergolemsorting.sort.StrategyResolver;
+import dev.bettercoppergolemsorting.sort.TargetFinder;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -51,11 +51,11 @@ public abstract class TransportItemsMixin {
 
     /** Used when every candidate item is on its post-return cooldown, so the golem idles like vanilla. */
     @Invoker("enterCooldownAfterNoMatchingTargetFound")
-    protected abstract void golemsortingplus$enterCooldown(PathfinderMob body);
+    protected abstract void bettercoppergolemsorting$enterCooldown(PathfinderMob body);
 
     /** Chooses the destination container ourselves, instead of "nearest chest that is empty or holds this item". */
     @Inject(method = "getTransportTarget", at = @At("HEAD"), cancellable = true)
-    private void golemsortingplus$findSortingTarget(
+    private void bettercoppergolemsorting$findSortingTarget(
             ServerLevel level, PathfinderMob body, CallbackInfoReturnable<Optional<TransportItemTarget>> cir) {
         if (!SortingConfig.enabled() || RuleManager.get().isEmpty()) {
             return;
@@ -66,13 +66,13 @@ public abstract class TransportItemsMixin {
         }
         SortingRule rule = RuleManager.get().find(held).orElse(null);
         if (rule == null) {
-            if (golemsortingplus$unmatchedFallsBackToVanilla()) {
+            if (bettercoppergolemsorting$unmatchedFallsBackToVanilla()) {
                 return; // no rule for this item: behave exactly like vanilla
             }
             cir.setReturnValue(Optional.empty());
             return;
         }
-        AABB searchArea = golemsortingplus$searchArea(body);
+        AABB searchArea = bettercoppergolemsorting$searchArea(body);
         int chunkRadius = Math.floorDiv(SEARCH_HORIZONTAL, 16) + 1;
         Optional<TransportItemTarget> found = TargetFinder.find(level, body, held, rule, searchArea, chunkRadius);
         if (found.isEmpty() && rule.fallback() == Fallback.RETURN_TO_SOURCE) {
@@ -93,7 +93,7 @@ public abstract class TransportItemsMixin {
 
     /** Makes a non-chest container (barrel, hopper, ...) a legal destination. */
     @Inject(method = "isWantedBlock", at = @At("HEAD"), cancellable = true)
-    private void golemsortingplus$wantedBlock(
+    private void bettercoppergolemsorting$wantedBlock(
             PathfinderMob mob, BlockState block, CallbackInfoReturnable<Boolean> cir) {
         if (!SortingConfig.enabled() || RuleManager.get().isEmpty()) {
             return;
@@ -109,7 +109,7 @@ public abstract class TransportItemsMixin {
         }
         SortingRule rule = RuleManager.get().find(held).orElse(null);
         if (rule == null) {
-            if (golemsortingplus$unmatchedFallsBackToVanilla()) {
+            if (bettercoppergolemsorting$unmatchedFallsBackToVanilla()) {
                 return;
             }
             cir.setReturnValue(false);
@@ -122,7 +122,7 @@ public abstract class TransportItemsMixin {
 
     /** Re-validates the destination at the moment the golem actually drops the item in. */
     @Inject(method = "matchesLeavingItemsRequirement", at = @At("HEAD"), cancellable = true)
-    private static void golemsortingplus$leavingRequirement(
+    private static void bettercoppergolemsorting$leavingRequirement(
             PathfinderMob body, Container container, CallbackInfoReturnable<Boolean> cir) {
         if (!SortingConfig.enabled() || RuleManager.get().isEmpty()) {
             return;
@@ -138,7 +138,7 @@ public abstract class TransportItemsMixin {
         }
         SortingRule rule = RuleManager.get().find(held).orElse(null);
         if (rule == null) {
-            if (golemsortingplus$unmatchedFallsBackToVanilla()) {
+            if (bettercoppergolemsorting$unmatchedFallsBackToVanilla()) {
                 return;
             }
             cir.setReturnValue(false);
@@ -150,7 +150,7 @@ public abstract class TransportItemsMixin {
 
     /** merge_first placement, {@code max_per_slot} and the per-rule fallback. */
     @Inject(method = "putDownItem", at = @At("HEAD"), cancellable = true)
-    private void golemsortingplus$putDownItem(PathfinderMob body, Container container, CallbackInfo ci) {
+    private void bettercoppergolemsorting$putDownItem(PathfinderMob body, Container container, CallbackInfo ci) {
         if (!SortingConfig.enabled() || RuleManager.get().isEmpty()) {
             return;
         }
@@ -183,7 +183,7 @@ public abstract class TransportItemsMixin {
         ItemStack remainder = PlacementEngine.place(container, held, rule);
         container.setChanged();
         if (!remainder.isEmpty() && rule.fallback() == Fallback.DROP) {
-            golemsortingplus$drop(body, remainder);
+            bettercoppergolemsorting$drop(body, remainder);
             remainder = ItemStack.EMPTY;
         }
         body.setItemSlot(EquipmentSlot.MAINHAND, remainder);
@@ -201,14 +201,14 @@ public abstract class TransportItemsMixin {
      * cooldown) and remember which chest the item came from so it can be returned there later.
      */
     @Inject(method = "pickUpItems", at = @At("HEAD"), cancellable = true)
-    private void golemsortingplus$pickUpItems(PathfinderMob body, Container container, CallbackInfo ci) {
+    private void bettercoppergolemsorting$pickUpItems(PathfinderMob body, Container container, CallbackInfo ci) {
         if (!SortingConfig.enabled() || RuleManager.get().isEmpty()) {
             return;
         }
-        ItemStack picked = golemsortingplus$pickUpAllowed(body, container);
+        ItemStack picked = bettercoppergolemsorting$pickUpAllowed(body, container);
         if (picked.isEmpty()) {
             // Everything in this chest is on its post-return cooldown: idle instead of retrying forever.
-            this.golemsortingplus$enterCooldown(body);
+            this.bettercoppergolemsorting$enterCooldown(body);
             ci.cancel();
             return;
         }
@@ -222,7 +222,7 @@ public abstract class TransportItemsMixin {
         ci.cancel();
     }
 
-    private static ItemStack golemsortingplus$pickUpAllowed(PathfinderMob body, Container container) {
+    private static ItemStack bettercoppergolemsorting$pickUpAllowed(PathfinderMob body, Container container) {
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
             ItemStack stack = container.getItem(slot);
             if (stack.isEmpty() || ReturnTracker.isBlocked(body, stack)) {
@@ -238,7 +238,7 @@ public abstract class TransportItemsMixin {
      * every other container that is not a chest.
      */
     @Inject(method = "isTargetBlocked", at = @At("HEAD"), cancellable = true)
-    private void golemsortingplus$targetBlocked(
+    private void bettercoppergolemsorting$targetBlocked(
             Level level, TransportItemTarget target, CallbackInfoReturnable<Boolean> cir) {
         if (!SortingConfig.enabled() || RuleManager.get().isEmpty()) {
             return;
@@ -250,7 +250,7 @@ public abstract class TransportItemsMixin {
 
     /** {@code unmatched: drop} — an item no rule knows about is simply released where the golem stands. */
     @Inject(method = "enterCooldownAfterNoMatchingTargetFound", at = @At("HEAD"))
-    private void golemsortingplus$dropUnmatched(PathfinderMob body, CallbackInfo ci) {
+    private void bettercoppergolemsorting$dropUnmatched(PathfinderMob body, CallbackInfo ci) {
         if (!SortingConfig.enabled() || SortingConfig.unmatched() != SortingConfig.UnmatchedMode.DROP) {
             return;
         }
@@ -260,21 +260,21 @@ public abstract class TransportItemsMixin {
         }
         ItemStack dropped = held.copy();
         body.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-        golemsortingplus$drop(body, dropped);
+        bettercoppergolemsorting$drop(body, dropped);
     }
 
     /** {@code unmatched_items = vanilla}: an item no rule knows about keeps the original behaviour. */
-    private static boolean golemsortingplus$unmatchedFallsBackToVanilla() {
+    private static boolean bettercoppergolemsorting$unmatchedFallsBackToVanilla() {
         return SortingConfig.unmatched() == SortingConfig.UnmatchedMode.VANILLA;
     }
 
-    private static void golemsortingplus$drop(PathfinderMob body, ItemStack stack) {
+    private static void bettercoppergolemsorting$drop(PathfinderMob body, ItemStack stack) {
         if (body.level() instanceof ServerLevel serverLevel) {
             body.spawnAtLocation(serverLevel, stack, 0.5F);
         }
     }
 
-    private static AABB golemsortingplus$searchArea(PathfinderMob body) {
+    private static AABB bettercoppergolemsorting$searchArea(PathfinderMob body) {
         int horizontal = body.isPassenger() ? 1 : SEARCH_HORIZONTAL;
         int vertical = body.isPassenger() ? 1 : SEARCH_VERTICAL;
         return new AABB(body.blockPosition()).inflate(horizontal, vertical, horizontal);

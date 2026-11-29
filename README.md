@@ -1,4 +1,4 @@
-# Copper Golem Sorting Plus
+# Better Copper Golem Sorting
 
 让铜傀儡按**数据包规则表**分拣物品：规则只回答"这是什么类别"，目标箱子由**箱内已有内容**决定。
 铜傀儡不会再把东西塞进任意箱子：属于某条策略的箱子只收该策略接受的物品，而空箱与混装箱
@@ -93,12 +93,12 @@
 `<modid>:main` 页的 mod，策略会多出对应的一条，id 形如：
 
 ```
-golemsortingplus:copper_golem_sorting/auto/<modid>/main
+bettercoppergolemsorting:copper_golem_sorting/auto/<modid>/main
 ```
 
 自动规则的性质：
 
-- `priority = -1`，永远排在显式规则之后——所以「既在原版分类页、又在模组页」的物品仍然按显式规则放置，模组页那条只出现在 `/golemsortingplus strategies` 里（标 `(auto)`）。
+- `priority = -1`，永远排在显式规则之后——所以「既在原版分类页、又在模组页」的物品仍然按显式规则放置，模组页那条只出现在 `/bettercoppergolemsorting strategies` 里（标 `(auto)`）。
 - 只对 `minecraft` 命名空间以外的页生效，且只认 `CreativeModeTab.Type.CATEGORY`，原版 `op_blocks`、`search`、`hotbar` 不会生成策略。
 - 你一旦自己写了一条 `match.creative_tab: <同一个 tab id>` 的规则，自动规则就不再为它生成。
 - 想整体关掉：`auto_modded_tabs = false`。
@@ -126,23 +126,31 @@ golemsortingplus:copper_golem_sorting/auto/<modid>/main
 **游戏内**（需要作弊/管理员权限）：
 
 ```
-/golemsortingplus strategies                    # 查主手物品
-/golemsortingplus strategies minecraft:bread    # 查指定物品
-/golemsortingplus strategies block 2 200 0      # 查某个容器属于哪条策略
+/bettercoppergolemsorting strategies                    # 查主手物品
+/bettercoppergolemsorting strategies minecraft:bread    # 查指定物品
+/bettercoppergolemsorting strategies block 2 200 0      # 查某个容器属于哪条策略
+```
+
+命令名就是 mod id，打起来太长，所以同时注册了短别名 **`/bcgs`**，三个子命令完全等价：
+
+```
+/bcgs strategies
+/bcgs strategies minecraft:bread
+/bcgs strategies block 2 200 0
 ```
 
 物品查询的输出示例（手里拿着一把铁镐，测试数据包里另有一条针对铁镐的规则）：
 
 ```
 Iron Pickaxe -> 2 strategies
-  golemsortingplus:copper_golem_sorting/rules/overlap_test.json_0 (priority 10)  (used for placement)
-  golemsortingplus:copper_golem_sorting/rules/creative_tabs.json_5 (priority 0)
+  bettercoppergolemsorting:copper_golem_sorting/rules/overlap_test.json_0 (priority 10)  (used for placement)
+  bettercoppergolemsorting:copper_golem_sorting/rules/creative_tabs.json_5 (priority 0)
 ```
 
 容器查询的输出示例：
 
 ```
-BlockPos{x=2, y=200, z=0} -> golemsortingplus:copper_golem_sorting/rules/creative_tabs.json_7 (priority 0)  (used for placement)
+BlockPos{x=2, y=200, z=0} -> bettercoppergolemsorting:copper_golem_sorting/rules/creative_tabs.json_7 (priority 0)  (used for placement)
 BlockPos{x=6, y=200, z=0} is unclassified -> accepts anything (0 non-empty slot(s))
 ```
 
@@ -166,7 +174,7 @@ List<SortingRule> all = StrategyMatcher.matchingRules(List.of(stackA, stackB)); 
 
 ## 配置
 
-`config/golemsortingplus-local.toml`（26.3 的 `ModConfig.Type.LOCAL`，双端共用的本地配置）：
+`config/bettercoppergolemsorting-local.toml`（26.3 的 `ModConfig.Type.LOCAL`，双端共用的本地配置）：
 
 ```toml
 enabled = true
@@ -205,7 +213,7 @@ ground_item_only_sortable = true       # 只捡「有策略且有箱子能收」
 ./gradlew build
 ```
 
-产物在 `build/libs/CopperGolemSortingPlus-<version>.jar`。
+产物在 `build/libs/BetterCopperGolemSorting-<version>.jar`。
 
 ## 开发环境运行
 
@@ -272,8 +280,8 @@ Phase 2（`fallback: return_to_source`）：
 | 场景 | 预期 | 实测 |
 | --- | --- | --- |
 | 手持铁镐 + 一条针对铁镐的测试规则 | 返回 2 条策略，高优先级标 `(used for placement)` | `Iron Pickaxe -> 2 strategies`，`overlap_test.json_0 (priority 10)` 在前 |
-| `/golemsortingplus strategies minecraft:bread` | 只命中食物分类 | `Bread -> 1 strategy`，`creative_tabs.json_7 (priority 0)` |
-| `/golemsortingplus strategies minecraft:command_block` | 不被任何策略收 | `Command Block matches no strategy (unmatched_items applies)` |
+| `/bettercoppergolemsorting strategies minecraft:bread` | 只命中食物分类 | `Bread -> 1 strategy`，`creative_tabs.json_7 (priority 0)` |
+| `/bettercoppergolemsorting strategies minecraft:command_block` | 不被任何策略收 | `Command Block matches no strategy (unmatched_items applies)` |
 
 模组标签页自动纳入（`auto_modded_tabs`，用 ProgrammableFurnace 1.0.0.0 实测）：
 

@@ -1,8 +1,8 @@
-package dev.golemsortingplus.sort;
+package dev.bettercoppergolemsorting.sort;
 
-import dev.golemsortingplus.GolemSortingPlus;
-import dev.golemsortingplus.SortingConfig;
-import dev.golemsortingplus.rule.SortingRule;
+import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
+import dev.bettercoppergolemsorting.SortingConfig;
+import dev.bettercoppergolemsorting.rule.SortingRule;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -96,7 +96,7 @@ public final class TargetFinder {
                     if (!strategy.get().matchesItem(held)) {
                         // The chest belongs to another strategy: never mix items into it.
                         if (SortingConfig.debug()) {
-                            GolemSortingPlus.LOGGER.info(
+                            BetterCopperGolemSorting.LOGGER.info(
                                     "Skipping container at {}: it belongs to strategy {}", pos, strategy.get().id());
                         }
                         continue;
@@ -109,7 +109,7 @@ public final class TargetFinder {
                     // Empty or mixed: no strategy yet, so it takes anything (unless strict mode).
                     if (SortingConfig.protectStrategyContainers()) {
                         if (SortingConfig.debug()) {
-                            GolemSortingPlus.LOGGER.info(
+                            BetterCopperGolemSorting.LOGGER.info(
                                     "Skipping container at {}: unclassified and protect_strategy_containers is on",
                                     pos);
                         }
@@ -128,13 +128,13 @@ public final class TargetFinder {
         TransportItemTarget chosen = bestSameStrategy != null ? bestSameStrategy : bestUnclassified;
         if (SortingConfig.debug()) {
             if (chosen != null) {
-                GolemSortingPlus.LOGGER.info(
+                BetterCopperGolemSorting.LOGGER.info(
                         "Rule {} -> container at {} ({})",
                         rule.id(),
                         chosen.pos(),
                         bestSameStrategy != null ? "same strategy" : "unclassified");
             } else {
-                GolemSortingPlus.LOGGER.info(
+                BetterCopperGolemSorting.LOGGER.info(
                         "Rule {} matched but no container with room for it is nearby; the golem keeps holding it",
                         rule.id());
             }
@@ -208,13 +208,13 @@ public final class TargetFinder {
         TransportItemTarget chosen = preferredTarget != null ? preferredTarget : nearest;
         if (SortingConfig.debug()) {
             if (chosen != null) {
-                GolemSortingPlus.LOGGER.info(
+                BetterCopperGolemSorting.LOGGER.info(
                         "No destination for {}; returning it to copper chest at {} ({})",
                         held.getItem(),
                         chosen.pos(),
                         preferredTarget != null ? "source chest" : "nearest chest");
             } else {
-                GolemSortingPlus.LOGGER.info(
+                BetterCopperGolemSorting.LOGGER.info(
                         "No destination and no copper chest with room for {}; the golem keeps holding it",
                         held.getItem());
             }

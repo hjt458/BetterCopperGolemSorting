@@ -1,6 +1,6 @@
-package dev.golemsortingplus.sort;
+package dev.bettercoppergolemsorting.sort;
 
-import dev.golemsortingplus.GolemSortingPlus;
+import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -76,7 +76,7 @@ public final class CreativeTabIndex {
             CreativeModeTabs.tryRebuildTabContents(
                     server.getWorldData().enabledFeatures(), true, server.registryAccess());
         } catch (RuntimeException failure) {
-            GolemSortingPlus.LOGGER.warn("Could not build creative tab contents: {}", failure.toString());
+            BetterCopperGolemSorting.LOGGER.warn("Could not build creative tab contents: {}", failure.toString());
             return Map.of();
         }
 
@@ -95,7 +95,7 @@ public final class CreativeTabIndex {
             }
             result.put(key.identifier(), Set.copyOf(items));
         }
-        GolemSortingPlus.LOGGER.debug("Indexed {} creative tabs for rule matching", result.size());
+        BetterCopperGolemSorting.LOGGER.debug("Indexed {} creative tabs for rule matching", result.size());
         return Map.copyOf(result);
     }
 }

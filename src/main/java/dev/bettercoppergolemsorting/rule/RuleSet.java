@@ -1,4 +1,4 @@
-package dev.golemsortingplus.rule;
+package dev.bettercoppergolemsorting.rule;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,7 +32,7 @@ public final class RuleSet {
      *
      * <p>An item can belong to several strategies at once (two modded creative tabs, a tag and a
      * creative tab, ...). Placement still uses {@link #find} (the first match), but callers that need
-     * to know the full picture — the {@code /golemsortingplus strategies} command, debugging logs —
+     * to know the full picture — the {@code /bettercoppergolemsorting strategies} command, debugging logs —
      * use this.
      */
     public List<SortingRule> findAll(ItemStack stack) {

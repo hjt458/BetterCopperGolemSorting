@@ -1,4 +1,4 @@
-package dev.golemsortingplus;
+package dev.bettercoppergolemsorting;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -28,7 +28,7 @@ public final class SortingConfig {
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
-        builder.comment("Copper Golem Sorting Plus").push("general");
+        builder.comment("Better Copper Golem Sorting").push("general");
 
         ENABLED = builder
                 .comment("Master switch. When false the mod does nothing and golems behave exactly like vanilla.")

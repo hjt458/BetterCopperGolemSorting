@@ -1,6 +1,6 @@
-package dev.golemsortingplus.rule;
+package dev.bettercoppergolemsorting.rule;
 
-import dev.golemsortingplus.sort.CreativeTabIndex;
+import dev.bettercoppergolemsorting.sort.CreativeTabIndex;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.resources.Identifier;
@@ -13,7 +13,7 @@ import net.minecraft.world.item.ItemStack;
  * {@code slotFrom..slotTo} with at most {@code maxPerSlot} per slot".
  *
  * <p>Rules no longer name a destination block. A container's strategy is derived from what it already
- * holds ({@link dev.golemsortingplus.sort.StrategyResolver}), so the player decides what a chest is
+ * holds ({@link dev.bettercoppergolemsorting.sort.StrategyResolver}), so the player decides what a chest is
  * for by putting the first item into it.
  */
 public final class SortingRule {

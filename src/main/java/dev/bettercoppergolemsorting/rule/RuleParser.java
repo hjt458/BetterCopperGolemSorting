@@ -1,4 +1,4 @@
-package dev.golemsortingplus.rule;
+package dev.bettercoppergolemsorting.rule;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;

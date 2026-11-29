@@ -1,8 +1,8 @@
-package dev.golemsortingplus;
+package dev.bettercoppergolemsorting;
 
 import com.mojang.logging.LogUtils;
-import dev.golemsortingplus.command.SortingCommand;
-import dev.golemsortingplus.rule.RuleLoader;
+import dev.bettercoppergolemsorting.command.SortingCommand;
+import dev.bettercoppergolemsorting.rule.RuleLoader;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -14,21 +14,21 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.slf4j.Logger;
 
 /**
- * Entry point of Copper Golem Sorting Plus.
+ * Entry point of Better Copper Golem Sorting.
  *
  * <p>The mod does not add blocks or items: it replaces the "which container should the held
  * item go into" decision of {@code TransportItemsBetweenContainers}, plus the placement
  * algorithm inside the chosen container, driven by a datapack rule list.
  */
-@Mod(GolemSortingPlus.MOD_ID)
-public final class GolemSortingPlus {
-    public static final String MOD_ID = "golemsortingplus";
+@Mod(BetterCopperGolemSorting.MOD_ID)
+public final class BetterCopperGolemSorting {
+    public static final String MOD_ID = "bettercoppergolemsorting";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public GolemSortingPlus(IEventBus modBus, ModContainer container) {
+    public BetterCopperGolemSorting(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.LOCAL, SortingConfig.SPEC);
-        NeoForge.EVENT_BUS.addListener(GolemSortingPlus::onAddServerReloadListeners);
-        NeoForge.EVENT_BUS.addListener(GolemSortingPlus::onRegisterCommands);
+        NeoForge.EVENT_BUS.addListener(BetterCopperGolemSorting::onAddServerReloadListeners);
+        NeoForge.EVENT_BUS.addListener(BetterCopperGolemSorting::onRegisterCommands);
     }
 
     private static void onAddServerReloadListeners(AddServerReloadListenersEvent event) {

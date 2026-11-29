@@ -1,9 +1,9 @@
-package dev.golemsortingplus.mixin;
+package dev.bettercoppergolemsorting.mixin;
 
 import com.google.common.collect.ImmutableList;
 import com.mojang.datafixers.util.Pair;
-import dev.golemsortingplus.SortingConfig;
-import dev.golemsortingplus.sort.PickupGroundItems;
+import dev.bettercoppergolemsorting.SortingConfig;
+import dev.bettercoppergolemsorting.sort.PickupGroundItems;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.entity.ai.ActivityData;
@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(CopperGolemAi.class)
 public abstract class CopperGolemAiMixin {
     @Inject(method = "getActivities", at = @At("RETURN"), cancellable = true)
-    private static void golemsortingplus$addGroundPickup(
+    private static void bettercoppergolemsorting$addGroundPickup(
             CallbackInfoReturnable<List<ActivityData<CopperGolem>>> cir) {
         if (!SortingConfig.enabled()) {
             return;

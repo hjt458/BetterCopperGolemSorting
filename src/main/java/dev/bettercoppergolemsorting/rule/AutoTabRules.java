@@ -1,8 +1,8 @@
-package dev.golemsortingplus.rule;
+package dev.bettercoppergolemsorting.rule;
 
-import dev.golemsortingplus.GolemSortingPlus;
-import dev.golemsortingplus.SortingConfig;
-import dev.golemsortingplus.sort.CreativeTabIndex;
+import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
+import dev.bettercoppergolemsorting.SortingConfig;
+import dev.bettercoppergolemsorting.sort.CreativeTabIndex;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -95,6 +95,6 @@ public final class AutoTabRules {
 
     private static Identifier idFor(Identifier tabId) {
         return Identifier.fromNamespaceAndPath(
-                GolemSortingPlus.MOD_ID, ID_PREFIX + tabId.getNamespace() + "/" + tabId.getPath());
+                BetterCopperGolemSorting.MOD_ID, ID_PREFIX + tabId.getNamespace() + "/" + tabId.getPath());
     }
 }

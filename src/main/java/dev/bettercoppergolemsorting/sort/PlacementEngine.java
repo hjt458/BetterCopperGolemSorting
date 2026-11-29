@@ -1,6 +1,6 @@
-package dev.golemsortingplus.sort;
+package dev.bettercoppergolemsorting.sort;
 
-import dev.golemsortingplus.rule.SortingRule;
+import dev.bettercoppergolemsorting.rule.SortingRule;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 

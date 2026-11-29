@@ -1,7 +1,7 @@
-package dev.golemsortingplus.sort;
+package dev.bettercoppergolemsorting.sort;
 
-import dev.golemsortingplus.SortingConfig;
-import dev.golemsortingplus.rule.SortingRule;
+import dev.bettercoppergolemsorting.SortingConfig;
+import dev.bettercoppergolemsorting.rule.SortingRule;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.server.level.ServerLevel;

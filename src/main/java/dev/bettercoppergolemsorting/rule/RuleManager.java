@@ -1,4 +1,4 @@
-package dev.golemsortingplus.rule;
+package dev.bettercoppergolemsorting.rule;
 
 /** Holds the rule set produced by the last datapack reload. Read from the server thread, written on reload. */
 public final class RuleManager {
