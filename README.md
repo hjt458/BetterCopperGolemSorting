@@ -82,6 +82,42 @@
 { "priority": 20, "match": { "item": "minecraft:emerald" }, "fallback": "return_to_source" }
 ```
 
+## 策略匹配查询
+
+一个物品可能同时属于多条策略（两个模组分类都收了它、或者标签规则和分类规则重叠）。
+查询入口有两个，返回的都是**按优先级排好序的策略 id**：
+
+**游戏内**（需要作弊/管理员权限）：
+
+```
+/golemsortingplus strategies              # 查主手物品
+/golemsortingplus strategies minecraft:bread
+```
+
+输出示例（手里拿着一把铁镐，测试数据包里另有一条针对铁镐的规则）：
+
+```
+Iron Pickaxe -> 2 strategies
+  golemsortingplus:copper_golem_sorting/rules/overlap_test.json_0 (priority 10)  (used for placement)
+  golemsortingplus:copper_golem_sorting/rules/creative_tabs.json_5 (priority 0)
+```
+
+没有任何规则命中时会提示 `matches no strategy (unmatched_items applies)`。
+
+**代码里**：
+
+```java
+List<Identifier> ids = StrategyMatcher.matchingStrategyIds(stack); // 策略 id 数组
+List<SortingRule> rules = StrategyMatcher.matchingRules(stack);    // 完整规则对象
+SortingRule primary = StrategyMatcher.primary(stack);              // 放置实际用的那一条
+```
+
+底层是 `RuleSet.findAll(ItemStack)`；`RuleSet.find(...)`（放置用）就是它的第一条。
+
+注意：**放置目前仍只用优先级最高的那一条规则**，多出来的策略只用于查询和调试。
+让“箱子内容匹配任意一条策略就算同类”是下一步的事，涉及 `TargetFinder` 和
+`matchesLeavingItemsRequirement` 的判定。
+
 ## 配置
 
 `config/golemsortingplus-local.toml`（26.3 的 `ModConfig.Type.LOCAL`，双端共用的本地配置）：
@@ -171,6 +207,14 @@ Phase 2（`fallback: return_to_source`）：
 | 金锭 → 附近无接收箱 | 原路送回**来源铜箱** | `No destination for minecraft:gold_ingot; returning it to copper chest at BlockPos{x=2, y=200, z=0} (source chest)` |
 | 送回冷却（`return_block_ticks = 6000`） | 5 分钟内不再被拿起 | 该条日志 50 秒内只出现 1 次 |
 | 冷却调小（`= 100`）后会重来 | 冷却到期即恢复取货 | 18:56:44 / 18:57:04 / 18:57:22 连续三次同样日志 |
+
+策略查询命令：
+
+| 场景 | 预期 | 实测 |
+| --- | --- | --- |
+| 手持铁镐 + 一条针对铁镐的测试规则 | 返回 2 条策略，高优先级标 `(used for placement)` | `Iron Pickaxe -> 2 strategies`，`overlap_test.json_0 (priority 10)` 在前 |
+| `/golemsortingplus strategies minecraft:bread` | 只命中食物分类 | `Bread -> 1 strategy`，`creative_tabs.json_7 (priority 0)` |
+| `/golemsortingplus strategies minecraft:command_block` | 不被任何策略收 | `Command Block matches no strategy (unmatched_items applies)` |
 
 ### 一个必须知道的语义边界
 

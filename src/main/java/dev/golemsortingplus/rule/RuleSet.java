@@ -23,12 +23,29 @@ public final class RuleSet {
     }
 
     public Optional<SortingRule> find(ItemStack stack) {
+        List<SortingRule> matches = findAll(stack);
+        return matches.isEmpty() ? Optional.empty() : Optional.of(matches.get(0));
+    }
+
+    /**
+     * Every rule the stack matches, highest priority first.
+     *
+     * <p>An item can belong to several strategies at once (two modded creative tabs, a tag and a
+     * creative tab, ...). Placement still uses {@link #find} (the first match), but callers that need
+     * to know the full picture — the {@code /golemsortingplus strategies} command, debugging logs —
+     * use this.
+     */
+    public List<SortingRule> findAll(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return List.of();
+        }
+        List<SortingRule> matches = new ArrayList<>();
         for (SortingRule rule : rules) {
             if (rule.matchesItem(stack)) {
-                return Optional.of(rule);
+                matches.add(rule);
             }
         }
-        return Optional.empty();
+        return List.copyOf(matches);
     }
 
     public List<SortingRule> all() {
