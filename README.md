@@ -67,6 +67,23 @@
 
 不在这些分类里的物品（比如命令方块、屏障这类只在搜索里出现的）走 `unmatched_items`，默认落回原版行为。
 
+### 模组新增的物品栏分类（自动纳入）
+
+装**其它带创造标签页的 mod**时，不需要手写规则：加载规则时会把「还没有被任何显式规则提到过」的
+模组标签页自动补成策略（`auto_modded_tabs = true`，默认开）。例如同时装一个自定义了
+`<modid>:main` 页的 mod，策略会多出对应的一条，id 形如：
+
+```
+golemsortingplus:copper_golem_sorting/auto/<modid>/main
+```
+
+自动规则的性质：
+
+- `priority = -1`，永远排在显式规则之后——所以「既在原版分类页、又在模组页」的物品仍然按显式规则放置，模组页那条只出现在 `/golemsortingplus strategies` 里（标 `(auto)`）。
+- 只对 `minecraft` 命名空间以外的页生效，且只认 `CreativeModeTab.Type.CATEGORY`，原版 `op_blocks`、`search`、`hotbar` 不会生成策略。
+- 你一旦自己写了一条 `match.creative_tab: <同一个 tab id>` 的规则，自动规则就不再为它生成。
+- 想整体关掉：`auto_modded_tabs = false`。
+
 想自己写规则时，按标签分类更直观：
 
 ```json
@@ -126,6 +143,7 @@ SortingRule primary = StrategyMatcher.primary(stack);              // 放置实�
 enabled = true
 unmatched_items = "VANILLA"   # VANILLA | KEEP | DROP
 use_empty_chests = true       # 空箱作为通用箱，接受第一个放进去的策略
+auto_modded_tabs = true       # 其它 mod 的创造标签页自动变成策略（priority -1）
 return_block_ticks = 6000     # 送回来源箱后，同一物品多少 tick 内不再被拿（6000 = 5 分钟）
 debug_logging = false
 ```
@@ -215,6 +233,16 @@ Phase 2（`fallback: return_to_source`）：
 | 手持铁镐 + 一条针对铁镐的测试规则 | 返回 2 条策略，高优先级标 `(used for placement)` | `Iron Pickaxe -> 2 strategies`，`overlap_test.json_0 (priority 10)` 在前 |
 | `/golemsortingplus strategies minecraft:bread` | 只命中食物分类 | `Bread -> 1 strategy`，`creative_tabs.json_7 (priority 0)` |
 | `/golemsortingplus strategies minecraft:command_block` | 不被任何策略收 | `Command Block matches no strategy (unmatched_items applies)` |
+
+模组标签页自动纳入（`auto_modded_tabs`，用 ProgrammableFurnace 1.0.0.0 实测）：
+
+| 场景 | 预期 | 实测 |
+| --- | --- | --- |
+| 只装本 mod | 10 条规则，不生成自动规则 | `Loaded 10 copper golem sorting rule(s)` |
+| 加装带 `programmablefurnace:main` 页的 mod | 多出 1 条自动策略 | `Auto-added 1 from modded creative tabs (11 total)` |
+| 只在该模组页里的物品（空白文件） | 1 条策略且标 `(auto)` | `Blank File -> 1 strategy`，`.../auto/programmablefurnace/main (priority -1)` |
+| 同时也在 `building_blocks` 的物品（熔炉方块） | 2 条，显式规则负责放置 | `Programmable Furnace -> 2 strategies`，`creative_tabs.json_0 (priority 0) (used for placement)` 在前 |
+| `auto_modded_tabs = false` | 回到 10 条 | `Loaded 10 copper golem sorting rule(s)`，无 `Auto-added` |
 
 ### 一个必须知道的语义边界
 

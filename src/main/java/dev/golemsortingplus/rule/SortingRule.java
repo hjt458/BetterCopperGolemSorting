@@ -86,6 +86,12 @@ public final class SortingRule {
         return fallback;
     }
 
+    /** The creative tab this rule classifies by, or null when it matches by item/tag only. */
+    @Nullable
+    public Identifier creativeTab() {
+        return creativeTab;
+    }
+
     public boolean matchesItem(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;

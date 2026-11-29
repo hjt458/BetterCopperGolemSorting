@@ -45,7 +45,16 @@ public final class RuleLoader extends SimplePreparableReloadListener<RuleSet> {
     @Override
     protected void apply(RuleSet preparations, ResourceManager manager, ProfilerFiller profiler) {
         CreativeTabIndex.invalidate();
-        RuleManager.set(preparations);
-        GolemSortingPlus.LOGGER.info("Loaded {} copper golem sorting rule(s)", preparations.size());
+        // Auto rules need creative tab contents, which only exist once the server is up — so they are
+        // expanded here rather than in prepare(), where ServerLifecycleHooks is still empty.
+        List<SortingRule> explicit = preparations.all();
+        List<SortingRule> auto = AutoTabRules.forUncoveredTabs(explicit);
+        List<SortingRule> all = new ArrayList<>(explicit);
+        all.addAll(auto);
+        RuleManager.set(new RuleSet(all));
+        GolemSortingPlus.LOGGER.info("Loaded {} copper golem sorting rule(s)", explicit.size());
+        if (!auto.isEmpty()) {
+            GolemSortingPlus.LOGGER.info("Auto-added {} from modded creative tabs ({} total)", auto.size(), all.size());
+        }
     }
 }

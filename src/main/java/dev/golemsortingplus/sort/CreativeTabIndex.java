@@ -43,6 +43,15 @@ public final class CreativeTabIndex {
         cacheOwner = null;
     }
 
+    /**
+     * Tab id to item set, building (and caching) the index if needed.
+     *
+     * <p>Used by the auto rule generation to skip tabs that hold no items at all.
+     */
+    public static Map<Identifier, Set<Item>> snapshot() {
+        return index();
+    }
+
     private static Map<Identifier, Set<Item>> index() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {

@@ -1,6 +1,7 @@
 package dev.golemsortingplus.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import dev.golemsortingplus.rule.AutoTabRules;
 import dev.golemsortingplus.rule.SortingRule;
 import dev.golemsortingplus.sort.StrategyMatcher;
 import java.util.List;
@@ -60,7 +61,7 @@ public final class SortingCommand {
             SortingRule rule = rules.get(index);
             Identifier id = rule.id();
             boolean primary = index == 0;
-            String marker = primary ? "  (used for placement)" : "";
+            String marker = (primary ? "  (used for placement)" : "") + (AutoTabRules.isAuto(id) ? " (auto)" : "");
             source.sendSuccess(
                     () -> Component.literal("  " + id + " (priority " + rule.priority() + ")" + marker)
                             .withStyle(primary ? ChatFormatting.WHITE : ChatFormatting.GRAY),

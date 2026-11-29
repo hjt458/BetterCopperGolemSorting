@@ -18,6 +18,7 @@ public final class SortingConfig {
     private static final ModConfigSpec.ConfigValue<Boolean> ENABLED;
     private static final ModConfigSpec.EnumValue<UnmatchedMode> UNMATCHED;
     private static final ModConfigSpec.ConfigValue<Boolean> USE_EMPTY_CHESTS;
+    private static final ModConfigSpec.ConfigValue<Boolean> AUTO_MODDED_TABS;
     private static final ModConfigSpec.ConfigValue<Integer> RETURN_BLOCK_TICKS;
     private static final ModConfigSpec.ConfigValue<Boolean> DEBUG;
 
@@ -43,6 +44,15 @@ public final class SortingConfig {
                         "Set false to only ever fill containers that already hold the same strategy,",
                         "which means nothing can ever get sorted until the player seeds each chest by hand.")
                 .define("use_empty_chests", true);
+
+        AUTO_MODDED_TABS = builder
+                .comment(
+                        "Also derive a strategy from every creative tab a mod adds, so their items can be",
+                        "sorted without writing a rule file for each mod.",
+                        "Only tabs that no explicit rule already mentions are added, they get priority -1",
+                        "(so real rules still decide the placement) and they are never created for vanilla tabs.",
+                        "Set false to go back to the hand-written rules only.")
+                .define("auto_modded_tabs", true);
 
         RETURN_BLOCK_TICKS = builder
                 .comment(
@@ -82,6 +92,14 @@ public final class SortingConfig {
     public static boolean useEmptyChests() {
         try {
             return USE_EMPTY_CHESTS.get();
+        } catch (IllegalStateException notLoaded) {
+            return true;
+        }
+    }
+
+    public static boolean autoModdedTabs() {
+        try {
+            return AUTO_MODDED_TABS.get();
         } catch (IllegalStateException notLoaded) {
             return true;
         }
