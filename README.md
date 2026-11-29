@@ -319,3 +319,13 @@ Phase 2（`fallback: return_to_source`）：
 `matched but no destination container with room is nearby; the golem keeps holding it`），
 每 140 tick 重试一次。这是「混合内容整箱跳过」的必然结果，不是 bug。
 多放几个空箱，或者把那类物品的单条规则改成 `return_to_source`，就能收场。
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)；构建元数据里的 `mod_license = MIT`（`gradle.properties`）与之一致。
+
+## 链接
+
+- 源码：<https://github.com/hjt458/BetterCopperGolemSorting>
+- 发布：<https://github.com/hjt458/BetterCopperGolemSorting/releases/tag/v1.0.0>
+- 图标：`src/main/resources/logo.png`（游戏内截图，`neoforge.mods.toml` 的 `iconFile`）
