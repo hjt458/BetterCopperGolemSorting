@@ -26,18 +26,6 @@ public final class PlacementEngine {
         return false;
     }
 
-    /** Whether every non-empty slot already holds an item this rule accepts (an empty container passes). */
-    public static boolean contentsMatchRule(Container container, SortingRule rule) {
-        int lastSlot = lastSlot(container, rule);
-        for (int slot = rule.slotFrom(); slot <= lastSlot; slot++) {
-            ItemStack existing = container.getItem(slot);
-            if (!existing.isEmpty() && !rule.matchesItem(existing)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /**
      * Moves as much of {@code hand} into {@code container} as the rule allows.
      *

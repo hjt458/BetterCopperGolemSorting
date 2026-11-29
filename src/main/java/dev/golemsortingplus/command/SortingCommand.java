@@ -5,23 +5,34 @@ import dev.golemsortingplus.rule.AutoTabRules;
 import dev.golemsortingplus.rule.SortingRule;
 import dev.golemsortingplus.sort.StrategyMatcher;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.commands.arguments.item.ItemArgument;
-import net.minecraft.commands.arguments.item.ItemInput;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * {@code /golemsortingplus strategies [<item>]} — prints every strategy id the item belongs to.
+ * {@code /golemsortingplus strategies ...} — the read side of the rule table.
  *
- * <p>Without an argument the main hand item is used, so in game it is just
- * "hold the thing, run the command" — which is also the quickest way to check overlapping creative
- * tabs after installing another mod.
+ * <ul>
+ *   <li>{@code strategies} — every strategy the main hand item belongs to;</li>
+ *   <li>{@code strategies item <item>} — same, for an explicit item id;</li>
+ *   <li>{@code strategies block <x> <y> <z>} — which strategy a container's contents make it belong
+ *       to (or that it is unclassified and therefore accepts anything).</li>
+ * </ul>
+ *
+ * <p>Without an item argument the command is just "hold the thing, run the command", which is also the
+ * quickest way to check overlapping creative tabs after installing another mod.
  */
 public final class SortingCommand {
     private SortingCommand() {}
@@ -31,11 +42,18 @@ public final class SortingCommand {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(Commands.literal("golemsortingplus")
                 .then(Commands.literal("strategies")
-                        .executes(context -> report(context.getSource(), context.getSource().getPlayerOrException().getMainHandItem()))
+                        .executes(context -> report(
+                                context.getSource(),
+                                context.getSource().getPlayerOrException().getMainHandItem()))
                         .then(Commands.argument("item", ItemArgument.item(buildContext))
                                 .executes(context -> report(
                                         context.getSource(),
-                                        ItemArgument.getItem(context, "item").createItemStack(1))))));
+                                        ItemArgument.getItem(context, "item").createItemStack(1))))
+                        .then(Commands.literal("block")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(context -> reportBlock(
+                                                context.getSource(),
+                                                BlockPosArgument.getLoadedBlockPos(context, "pos")))))));
     }
 
     private static int report(CommandSourceStack source, ItemStack stack) {
@@ -59,14 +77,51 @@ public final class SortingCommand {
                 false);
         for (int index = 0; index < rules.size(); index++) {
             SortingRule rule = rules.get(index);
-            Identifier id = rule.id();
             boolean primary = index == 0;
-            String marker = (primary ? "  (used for placement)" : "") + (AutoTabRules.isAuto(id) ? " (auto)" : "");
+            boolean auto = AutoTabRules.isAuto(rule.id());
             source.sendSuccess(
-                    () -> Component.literal("  " + id + " (priority " + rule.priority() + ")" + marker)
+                    () -> Component.literal("  " + describe(rule, primary, auto))
                             .withStyle(primary ? ChatFormatting.WHITE : ChatFormatting.GRAY),
                     false);
         }
         return rules.size();
+    }
+
+    private static int reportBlock(CommandSourceStack source, BlockPos pos) {
+        ServerLevel level = source.getLevel();
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (!(blockEntity instanceof Container container)) {
+            source.sendFailure(Component.literal(pos.toShortString() + " is not a container"));
+            return 0;
+        }
+        int nonEmpty = 0;
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            if (!container.getItem(slot).isEmpty()) {
+                nonEmpty++;
+            }
+        }
+        Optional<SortingRule> strategy = StrategyMatcher.containerStrategy(container);
+        if (strategy.isEmpty()) {
+            int filled = nonEmpty;
+            source.sendSuccess(
+                    () -> Component.literal(pos.toShortString() + " is unclassified -> accepts anything ("
+                                    + filled + " non-empty slot(s))")
+                            .withStyle(ChatFormatting.YELLOW),
+                    false);
+            return 0;
+        }
+        SortingRule rule = strategy.get();
+        boolean auto = AutoTabRules.isAuto(rule.id());
+        source.sendSuccess(
+                () -> Component.literal(pos.toShortString() + " -> " + describe(rule, true, auto))
+                        .withStyle(ChatFormatting.GREEN),
+                false);
+        return 1;
+    }
+
+    private static String describe(SortingRule rule, boolean primary, boolean auto) {
+        Identifier id = rule.id();
+        String marker = (primary ? "  (used for placement)" : "") + (auto ? " (auto)" : "");
+        return id + " (priority " + rule.priority() + ")" + marker;
     }
 }

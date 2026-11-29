@@ -17,7 +17,7 @@ public final class SortingConfig {
     public static final ModConfigSpec SPEC;
     private static final ModConfigSpec.ConfigValue<Boolean> ENABLED;
     private static final ModConfigSpec.EnumValue<UnmatchedMode> UNMATCHED;
-    private static final ModConfigSpec.ConfigValue<Boolean> USE_EMPTY_CHESTS;
+    private static final ModConfigSpec.ConfigValue<Boolean> PROTECT_STRATEGY_CONTAINERS;
     private static final ModConfigSpec.ConfigValue<Boolean> AUTO_MODDED_TABS;
     private static final ModConfigSpec.ConfigValue<Integer> RETURN_BLOCK_TICKS;
     private static final ModConfigSpec.ConfigValue<Boolean> DEBUG;
@@ -38,12 +38,14 @@ public final class SortingConfig {
                         "DROP    - deposit like VANILLA and drop whatever does not fit")
                 .defineEnum("unmatched_items", UnmatchedMode.VANILLA);
 
-        USE_EMPTY_CHESTS = builder
+        PROTECT_STRATEGY_CONTAINERS = builder
                 .comment(
-                        "An empty container has no strategy yet, so it accepts the first item put into it.",
-                        "Set false to only ever fill containers that already hold the same strategy,",
-                        "which means nothing can ever get sorted until the player seeds each chest by hand.")
-                .define("use_empty_chests", true);
+                        "A container's strategy comes from what it already holds. An empty container, or one",
+                        "holding a mix no single strategy covers, is 'unclassified' and accepts any item",
+                        "(the first item put in decides what it belongs to from then on).",
+                        "Set true to only ever fill containers that already belong to a strategy, which means",
+                        "nothing can get sorted into a fresh chest until the player seeds it by hand.")
+                .define("protect_strategy_containers", false);
 
         AUTO_MODDED_TABS = builder
                 .comment(
@@ -89,11 +91,11 @@ public final class SortingConfig {
         }
     }
 
-    public static boolean useEmptyChests() {
+    public static boolean protectStrategyContainers() {
         try {
-            return USE_EMPTY_CHESTS.get();
+            return PROTECT_STRATEGY_CONTAINERS.get();
         } catch (IllegalStateException notLoaded) {
-            return true;
+            return false;
         }
     }
 

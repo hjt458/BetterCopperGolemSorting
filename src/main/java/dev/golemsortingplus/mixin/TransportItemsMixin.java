@@ -6,6 +6,7 @@ import dev.golemsortingplus.rule.RuleManager;
 import dev.golemsortingplus.rule.SortingRule;
 import dev.golemsortingplus.sort.PlacementEngine;
 import dev.golemsortingplus.sort.ReturnTracker;
+import dev.golemsortingplus.sort.StrategyResolver;
 import dev.golemsortingplus.sort.TargetFinder;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -144,7 +145,7 @@ public abstract class TransportItemsMixin {
             return;
         }
         cir.setReturnValue(
-                PlacementEngine.canAccept(container, held, rule) && PlacementEngine.contentsMatchRule(container, rule));
+                PlacementEngine.canAccept(container, held, rule) && StrategyResolver.accepts(container, held));
     }
 
     /** merge_first placement, {@code max_per_slot} and the per-rule fallback. */

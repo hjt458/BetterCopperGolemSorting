@@ -1,7 +1,8 @@
 # Copper Golem Sorting Plus
 
 让铜傀儡按**数据包规则表**分拣物品：规则只回答"这是什么类别"，目标箱子由**箱内已有内容**决定。
-铜傀儡不会再把东西塞进任意箱子，而是找内容全部属于同一策略的箱子，优先补进已有同类物品的箱子，其次才用空箱。
+铜傀儡不会再把东西塞进任意箱子：属于某条策略的箱子只收该策略接受的物品，而空箱与混装箱
+属于"未分类"，什么都能放——所以正常使用中傀儡几乎不会出现"放不进去、一直拿在手上"的情况。
 
 适用版本：Minecraft 26.3 / NeoForge 26.3.0.76（Java 25）。
 
@@ -11,17 +12,21 @@
 
 1. 手持物品按规则表匹配第一条规则 `R`（`priority` 降序，同优先级按规则 id 字典序）。
 2. 遍历周围容器（7×7 区块内已加载的方块实体容器），**铜箱永远不作为投放目标**。
-3. 箱内每个非空槽的物品都必须能被 `R.match` 接受；只要混了一类别的物品，整箱跳过，不会被"污染"。
-4. 箱内必须有空间：`R.slots` 范围内存在空槽，或存在同类且未达 `max_per_slot` 的堆叠。
-5. 选箱顺序：**同策略箱（最近）→ 空箱（最近）**；都没有才走 `R.fallback`。
-6. 到达后（第 60 tick）会再判一次，防止这期间箱子被别人塞了别的东西。
-7. 落槽采用 `merge_first`：先补满同类堆叠（不超过 `max_per_slot`），再找第一个空槽。
+3. 先解析**每个容器自己的策略**（见下）：容器内容全部落在某条规则 `S` 的槽位范围里 → 该箱归 `S`；
+   空箱、或内容没有任何一条规则能整体覆盖 → **未分类**。
+4. 归 `S` 的箱子只接受 `S` 接受的物品（混进别的类别就整箱跳过，不会被"污染"）；未分类的箱子接受任何物品。
+5. 箱内必须有空间：`R.slots` 范围内存在空槽，或存在同类且未达 `max_per_slot` 的堆叠。
+6. 选箱顺序：**已有策略且接受该物品的箱（最近）→ 未分类箱（空或混装，最近）**；都没有才走 `R.fallback`。
+7. 到达后（第 60 tick）会再判一次，防止这期间箱子被别人塞了别的东西。
+8. 落槽采用 `merge_first`：先补满同类堆叠（不超过 `max_per_slot`），再找第一个空槽。
 
-关键点是**空箱没有策略**：谁第一个放进去，这只箱子就归那个策略，之后只接受同一策略的物品。
-所以玩家不需要事先给箱子贴标签，只要把第一件东西放进去（或者让傀儡放）即可。
+关键点是**空箱没有策略**：谁第一个放进去，这只箱子就归那个策略，之后只接受同一策略的物品
+（放进去的物品不属于任何规则时，它保持未分类，继续接受任何东西）。
+玩家不需要事先给箱子贴标签，把第一件东西放进去即可；已经被玩家混装的箱子同样算"未分类"，
+所以傀儡照样能用，不会像旧版那样把混装箱当成禁区。
 
-`use_empty_chests = false` 时傀儡只填"已经有同类策略内容"的箱子，空箱一律不用——
-这样在玩家手动播过种之前什么都分不了，一般只在调试时关。
+`protect_strategy_containers = true` 时傀儡只填"已经属于某条策略"的箱子，空箱与混装箱一律不用——
+这样在玩家手动播过种之前什么都分不了，一般只在调试时开。
 
 没有被任何规则匹配的物品由全局配置 `unmatched_items` 决定：`vanilla`（默认，完全按原版走，即放进空箱或已有同类物品的箱子）、`keep`（拿着不动）、`drop`（就地丢下）。
 
@@ -101,17 +106,18 @@ golemsortingplus:copper_golem_sorting/auto/<modid>/main
 
 ## 策略匹配查询
 
-一个物品可能同时属于多条策略（两个模组分类都收了它、或者标签规则和分类规则重叠）。
-查询入口有两个，返回的都是**按优先级排好序的策略 id**：
+一个物品可能同时属于多条策略（两个模组分类都收了它、或者标签规则和分类规则重叠）；
+一个容器则按**它的全部内容**整体匹配，所以"这个箱子属于哪条策略"与"这件物品属于哪条策略"是两个查询。
 
 **游戏内**（需要作弊/管理员权限）：
 
 ```
-/golemsortingplus strategies              # 查主手物品
-/golemsortingplus strategies minecraft:bread
+/golemsortingplus strategies                    # 查主手物品
+/golemsortingplus strategies minecraft:bread    # 查指定物品
+/golemsortingplus strategies block 2 200 0      # 查某个容器属于哪条策略
 ```
 
-输出示例（手里拿着一把铁镐，测试数据包里另有一条针对铁镐的规则）：
+物品查询的输出示例（手里拿着一把铁镐，测试数据包里另有一条针对铁镐的规则）：
 
 ```
 Iron Pickaxe -> 2 strategies
@@ -119,21 +125,30 @@ Iron Pickaxe -> 2 strategies
   golemsortingplus:copper_golem_sorting/rules/creative_tabs.json_5 (priority 0)
 ```
 
-没有任何规则命中时会提示 `matches no strategy (unmatched_items applies)`。
+容器查询的输出示例：
+
+```
+BlockPos{x=2, y=200, z=0} -> golemsortingplus:copper_golem_sorting/rules/creative_tabs.json_7 (priority 0)  (used for placement)
+BlockPos{x=6, y=200, z=0} is unclassified -> accepts anything (0 non-empty slot(s))
+```
+
+没有任何规则命中时会提示 `matches no strategy (unmatched_items applies)`；
+容器查询遇到空箱或混装箱会显示 `is unclassified -> accepts anything`。
 
 **代码里**：
 
 ```java
-List<Identifier> ids = StrategyMatcher.matchingStrategyIds(stack); // 策略 id 数组
-List<SortingRule> rules = StrategyMatcher.matchingRules(stack);    // 完整规则对象
-SortingRule primary = StrategyMatcher.primary(stack);              // 放置实际用的那一条
+List<Identifier> ids = StrategyMatcher.matchingStrategyIds(stack);   // 物品命中的策略 id 数组
+List<SortingRule> rules = StrategyMatcher.matchingRules(stack);      // 物品命中的完整规则
+Optional<SortingRule> primary = StrategyMatcher.primary(stack);      // 放置实际用的那一条
+
+Optional<SortingRule> strategy = StrategyMatcher.containerStrategy(container); // 容器当前策略，空 = 未分类
+List<Identifier> containerIds = StrategyMatcher.matchingStrategyIds(container);
+List<SortingRule> all = StrategyMatcher.matchingRules(List.of(stackA, stackB)); // 一组物品的公共策略
 ```
 
-底层是 `RuleSet.findAll(ItemStack)`；`RuleSet.find(...)`（放置用）就是它的第一条。
-
-注意：**放置目前仍只用优先级最高的那一条规则**，多出来的策略只用于查询和调试。
-让“箱子内容匹配任意一条策略就算同类”是下一步的事，涉及 `TargetFinder` 和
-`matchesLeavingItemsRequirement` 的判定。
+底层分别是 `RuleSet.findAll(ItemStack)` 与 `RuleSet.findAllMatchingAll(List<ItemStack>)`；
+放置用 `find(...)`，容器的策略解析统一走 `StrategyResolver`（与放置判定同一份实现，结果不会打架）。
 
 ## 配置
 
@@ -141,14 +156,18 @@ SortingRule primary = StrategyMatcher.primary(stack);              // 放置实�
 
 ```toml
 enabled = true
-unmatched_items = "VANILLA"   # VANILLA | KEEP | DROP
-use_empty_chests = true       # 空箱作为通用箱，接受第一个放进去的策略
-auto_modded_tabs = true       # 其它 mod 的创造标签页自动变成策略（priority -1）
-return_block_ticks = 6000     # 送回来源箱后，同一物品多少 tick 内不再被拿（6000 = 5 分钟）
+unmatched_items = "VANILLA"            # VANILLA | KEEP | DROP
+protect_strategy_containers = false    # true = 只填已属于某条策略的容器，空箱/混装箱一律不用
+auto_modded_tabs = true                # 其它 mod 的创造标签页自动变成策略（priority -1）
+return_block_ticks = 6000              # 送回来源箱后，同一物品多少 tick 内不再被拿（6000 = 5 分钟）
 debug_logging = false
 ```
 
 `enabled = false` 时整个 mod 完全透明，铜傀儡行为与未安装时一致。
+
+> 0.5.0 起删除了 `use_empty_chests`：空箱不再是一个独立开关，它与混装箱同属"未分类"，
+> 默认接受任何物品。想恢复旧版 `use_empty_chests = false` 的严格行为，请改用
+> `protect_strategy_containers = true`。旧配置文件里残留的 `use_empty_chests` 会被当作未知键忽略。
 
 ## 已知限制
 
@@ -243,6 +262,16 @@ Phase 2（`fallback: return_to_source`）：
 | 只在该模组页里的物品（空白文件） | 1 条策略且标 `(auto)` | `Blank File -> 1 strategy`，`.../auto/programmablefurnace/main (priority -1)` |
 | 同时也在 `building_blocks` 的物品（熔炉方块） | 2 条，显式规则负责放置 | `Programmable Furnace -> 2 strategies`，`creative_tabs.json_0 (priority 0) (used for placement)` 在前 |
 | `auto_modded_tabs = false` | 回到 10 条 | `Loaded 10 copper golem sorting rule(s)`，无 `Auto-added` |
+
+内容决定策略 + 未分类全匹配（v0.5.0）：
+
+| 场景 | 预期 | 实测 |
+| --- | --- | --- |
+| `strategies block 0 200 3`（单格铁镐） | 报出 tools 策略 | `creative_tabs.json_5 (priority 0)  (used for placement)` |
+| 混装箱（石砖 8 + 面包 8） | 判为未分类、接受任意物品 | `0, 200, 9 is unclassified -> accepts anything (2 non-empty slot(s))` |
+| 面包放进铜箱 | 未分类箱也接（旧版会整箱跳过） | 混装箱面包 8 → 24，铜箱清空 |
+| 石砖放进铜箱 | 只进同策略（building）箱，工具箱拒收 | 工具箱仍 `{count:1, iron_pickaxe}`，building 箱 16 → 32 |
+| `protect_strategy_containers = true` | 未分类箱被跳过、傀儡继续持有 | 混装箱面包仍 24 未变，铜箱清空 |
 
 ### 一个必须知道的语义边界
 

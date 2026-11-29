@@ -27,15 +27,17 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Picks the destination container for the currently held stack.
  *
- * <p>A chest's strategy is whatever its contents already belong to, so the search is:
+ * <p>A chest's strategy is whatever its contents already belong to (see {@link StrategyResolver}), so
+ * the search is:
  * <ol>
- *   <li>the nearest non-empty container whose whole content is accepted by the rule and that has room;</li>
- *   <li>the nearest empty container (unless {@code use_empty_chests} is off);</li>
+ *   <li>the nearest container that already belongs to a strategy accepting {@code held} and has room;</li>
+ *   <li>the nearest <b>unclassified</b> container (empty, or holding a mix no rule covers) — it accepts
+ *       anything, unless {@code protect_strategy_containers} is on;</li>
  *   <li>otherwise no target, so the caller can apply the rule's fallback.</li>
  * </ol>
- * Containers holding items from a different rule are never touched, so a golem will not
- * "contaminate" a chest that belongs to another sorting rule. Copper chests are the source side and
- * are never used as a drop target (except when carrying an item back).
+ * Containers belonging to a different strategy are never touched, so a golem will not "contaminate" a
+ * chest that belongs to another sorting rule. Copper chests are the source side and are never used as
+ * a drop target (except when carrying an item back).
  */
 public final class TargetFinder {
     private TargetFinder() {}
@@ -49,10 +51,10 @@ public final class TargetFinder {
                 .getMemory(MemoryModuleType.UNREACHABLE_TRANSPORT_BLOCK_POSITIONS)
                 .orElse(Set.of());
 
-        TransportItemTarget bestMatching = null;
-        double bestMatchingDistance = Double.MAX_VALUE;
-        TransportItemTarget bestEmpty = null;
-        double bestEmptyDistance = Double.MAX_VALUE;
+        TransportItemTarget bestSameStrategy = null;
+        double bestSameStrategyDistance = Double.MAX_VALUE;
+        TransportItemTarget bestUnclassified = null;
+        double bestUnclassifiedDistance = Double.MAX_VALUE;
 
         ChunkPos origin = ChunkPos.containing(golem.blockPosition());
         for (ChunkPos chunkPos : ChunkPos.rangeClosed(origin, chunkRadius).toList()) {
@@ -89,33 +91,48 @@ public final class TargetFinder {
                 }
 
                 double distance = pos.distToCenterSqr(golem.position());
-                if (target.container().isEmpty()) {
-                    if (SortingConfig.useEmptyChests() && distance < bestEmptyDistance) {
-                        bestEmpty = target;
-                        bestEmptyDistance = distance;
+                Optional<SortingRule> strategy = StrategyResolver.containerStrategy(target.container());
+                if (strategy.isPresent()) {
+                    if (!strategy.get().matchesItem(held)) {
+                        // The chest belongs to another strategy: never mix items into it.
+                        if (SortingConfig.debug()) {
+                            GolemSortingPlus.LOGGER.info(
+                                    "Skipping container at {}: it belongs to strategy {}", pos, strategy.get().id());
+                        }
+                        continue;
                     }
-                } else if (PlacementEngine.contentsMatchRule(target.container(), rule)) {
-                    if (distance < bestMatchingDistance) {
-                        bestMatching = target;
-                        bestMatchingDistance = distance;
+                    if (distance < bestSameStrategyDistance) {
+                        bestSameStrategy = target;
+                        bestSameStrategyDistance = distance;
                     }
-                } else if (SortingConfig.debug()) {
-                    GolemSortingPlus.LOGGER.info(
-                            "Skipping container at {}: it holds items outside rule {}", pos, rule.id());
+                } else {
+                    // Empty or mixed: no strategy yet, so it takes anything (unless strict mode).
+                    if (SortingConfig.protectStrategyContainers()) {
+                        if (SortingConfig.debug()) {
+                            GolemSortingPlus.LOGGER.info(
+                                    "Skipping container at {}: unclassified and protect_strategy_containers is on",
+                                    pos);
+                        }
+                        continue;
+                    }
+                    if (distance < bestUnclassifiedDistance) {
+                        bestUnclassified = target;
+                        bestUnclassifiedDistance = distance;
+                    }
                 }
             }
         }
 
-        // A chest that already holds this rule's items is preferred over an empty one,
-        // even when the empty one is closer, so that every item keeps one home.
-        TransportItemTarget chosen = bestMatching != null ? bestMatching : bestEmpty;
+        // A container that already belongs to a strategy takes priority over an unclassified one,
+        // even when the unclassified one is closer, so that every strategy keeps one home.
+        TransportItemTarget chosen = bestSameStrategy != null ? bestSameStrategy : bestUnclassified;
         if (SortingConfig.debug()) {
             if (chosen != null) {
                 GolemSortingPlus.LOGGER.info(
                         "Rule {} -> container at {} ({})",
                         rule.id(),
                         chosen.pos(),
-                        bestMatching != null ? "same strategy" : "empty");
+                        bestSameStrategy != null ? "same strategy" : "unclassified");
             } else {
                 GolemSortingPlus.LOGGER.info(
                         "Rule {} matched but no container with room for it is nearby; the golem keeps holding it",

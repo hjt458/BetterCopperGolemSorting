@@ -12,9 +12,9 @@ import net.minecraft.world.item.ItemStack;
  * One sorting rule: "items matching {@link #matchesItem} form one strategy, and their slot range is
  * {@code slotFrom..slotTo} with at most {@code maxPerSlot} per slot".
  *
- * <p>Rules no longer name a destination block. A chest's strategy is derived from what it already
- * holds ({@link dev.golemsortingplus.sort.PlacementEngine#contentsMatchRule}), so the player decides
- * what a chest is for by putting the first item into it.
+ * <p>Rules no longer name a destination block. A container's strategy is derived from what it already
+ * holds ({@link dev.golemsortingplus.sort.StrategyResolver}), so the player decides what a chest is
+ * for by putting the first item into it.
  */
 public final class SortingRule {
     private final Identifier id;

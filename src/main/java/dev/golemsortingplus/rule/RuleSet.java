@@ -48,6 +48,36 @@ public final class RuleSet {
         return List.copyOf(matches);
     }
 
+    /**
+     * Every rule that accepts <b>all</b> of the given stacks — the "which strategy does this bag of
+     * items belong to" query. Empty stacks are ignored; no stacks at all (or only empty ones) has no
+     * strategy, so the result is empty rather than every rule.
+     */
+    public List<SortingRule> findAllMatchingAll(List<ItemStack> stacks) {
+        if (stacks.isEmpty()) {
+            return List.of();
+        }
+        List<SortingRule> matches = new ArrayList<>();
+        for (SortingRule rule : rules) {
+            boolean any = false;
+            boolean all = true;
+            for (ItemStack stack : stacks) {
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                any = true;
+                if (!rule.matchesItem(stack)) {
+                    all = false;
+                    break;
+                }
+            }
+            if (any && all) {
+                matches.add(rule);
+            }
+        }
+        return List.copyOf(matches);
+    }
+
     public List<SortingRule> all() {
         return rules;
     }
