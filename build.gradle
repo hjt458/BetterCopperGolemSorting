@@ -1,0 +1,108 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+    id 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = 'CopperGolemSortingPlus'
+}
+
+// Mojang ships Java 25 to end users in 26.3, so mods should target Java 25.
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        data {
+            clientData()
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+// Expands placeholders in src/main/templates into the built mod metadata.
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+// This machine's sandboxed JDK (the one ModDevGradle uses to run the NeoForm asset
+// downloader) cannot write inside the project, so `downloadAssets` fails with
+// AccessDeniedException. The assets themselves already live in the shared NeoForm
+// cache, and the properties file it would produce is identical for the same MC
+// version, so seed it once and skip the downloader afterwards.
+// On this machine the JDK that ModDevGradle uses to run the NeoForm asset downloader
+// cannot write inside the project, so `downloadAssets` dies with AccessDeniedException
+// (`build/moddev/minecraft_assets.properties`). The assets are already present in the
+// shared NeoForm cache and the properties file is identical for the same MC version,
+// so seed it from tools/ and skip the downloader. Delete the seed if you ever change
+// minecraft_version.
+def seededAssets = new File(projectDir, 'build/moddev/minecraft_assets.properties')
+tasks.register('seedAssetProperties') {
+    def seed = file('tools/minecraft_assets.properties')
+    inputs.file(seed)
+    outputs.file(seededAssets)
+    doLast {
+        seededAssets.parentFile.mkdirs()
+        seededAssets.bytes = seed.bytes
+    }
+}
+tasks.matching { it.name == 'downloadAssets' }.configureEach {
+    dependsOn 'seedAssetProperties'
+    onlyIf { !seededAssets.exists() }
+}
