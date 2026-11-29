@@ -11,7 +11,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -22,12 +21,14 @@ import org.jetbrains.annotations.Nullable;
  * {
  *   "priority": 100,
  *   "match": { "tag": "c:gems" },
- *   "destination": { "block": "minecraft:barrel" },
  *   "slots": { "from": 0, "to": 26 },
  *   "max_per_slot": 64,
  *   "fallback": "keep"
  * }
  * }</pre>
+ *
+ * <p>A rule only says which items belong together. Which chest they end up in is decided by the
+ * chest's existing contents, not by the rule.
  */
 public final class RuleParser {
     private static final int ANY_SLOT_MAX = 255;
@@ -57,7 +58,10 @@ public final class RuleParser {
 
         int priority = optionalInt(json, "priority", 0);
         MatchSpec match = parseMatch(ruleId, json);
-        DestinationSpec destination = parseDestination(ruleId, json);
+        if (json.has("destination")) {
+            throw new IllegalArgumentException(
+                    "rule " + ruleId + " still sets 'destination'; destinations are gone, a chest's contents decide its strategy");
+        }
         int[] slots = parseSlots(ruleId, json);
         int maxPerSlot = optionalInt(json, "max_per_slot", DEFAULT_MAX_PER_SLOT);
         Fallback fallback = json.has("fallback")
@@ -69,8 +73,7 @@ public final class RuleParser {
                 priority,
                 match.items(),
                 match.tag(),
-                destination.blocks(),
-                destination.tag(),
+                match.creativeTab(),
                 slots[0],
                 slots[1],
                 maxPerSlot,
@@ -93,26 +96,17 @@ public final class RuleParser {
         if (match.has("tag")) {
             tag = TagKey.create(Registries.ITEM, parseId(ruleId, match.get("tag").getAsString()));
         }
-        return new MatchSpec(items, tag);
-    }
 
-    private static DestinationSpec parseDestination(Identifier ruleId, JsonObject json) {
-        if (!json.has("destination") || !json.get("destination").isJsonObject()) {
-            throw new IllegalArgumentException("rule " + ruleId + " has no destination object");
+        Identifier creativeTab = null;
+        if (match.has("creative_tab")) {
+            creativeTab = parseId(ruleId, match.get("creative_tab").getAsString());
         }
-        JsonObject destination = json.getAsJsonObject("destination");
 
-        List<Block> blocks = new ArrayList<>();
-        if (destination.has("block")) {
-            blocks.add(resolveBlock(ruleId, destination.get("block").getAsString()));
+        if (items.isEmpty() && tag == null && creativeTab == null) {
+            throw new IllegalArgumentException(
+                    "rule " + ruleId + " matches nothing (use match.item, match.items, match.tag or match.creative_tab)");
         }
-        collectStrings(destination, "blocks", value -> blocks.add(resolveBlock(ruleId, value)));
-
-        TagKey<Block> tag = null;
-        if (destination.has("tag")) {
-            tag = TagKey.create(Registries.BLOCK, parseId(ruleId, destination.get("tag").getAsString()));
-        }
-        return new DestinationSpec(blocks, tag);
+        return new MatchSpec(items, tag, creativeTab);
     }
 
     private static int[] parseSlots(Identifier ruleId, JsonObject json) {
@@ -162,16 +156,5 @@ public final class RuleParser {
         return item;
     }
 
-    private static Block resolveBlock(Identifier ruleId, String raw) {
-        Identifier id = parseId(ruleId, raw);
-        Block block = BuiltInRegistries.BLOCK.getValue(id);
-        if (block == null) {
-            throw new IllegalArgumentException("rule " + ruleId + " refers to unknown block '" + raw + "'");
-        }
-        return block;
-    }
-
-    private record MatchSpec(List<Item> items, @Nullable TagKey<Item> tag) {}
-
-    private record DestinationSpec(List<Block> blocks, @Nullable TagKey<Block> tag) {}
+    private record MatchSpec(List<Item> items, @Nullable TagKey<Item> tag, @Nullable Identifier creativeTab) {}
 }

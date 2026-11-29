@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import dev.golemsortingplus.GolemSortingPlus;
 import dev.golemsortingplus.SortingConfig;
+import dev.golemsortingplus.sort.CreativeTabIndex;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -43,6 +44,7 @@ public final class RuleLoader extends SimplePreparableReloadListener<RuleSet> {
 
     @Override
     protected void apply(RuleSet preparations, ResourceManager manager, ProfilerFiller profiler) {
+        CreativeTabIndex.invalidate();
         RuleManager.set(preparations);
         GolemSortingPlus.LOGGER.info("Loaded {} copper golem sorting rule(s)", preparations.size());
     }

@@ -114,7 +114,9 @@ public abstract class TransportItemsMixin {
             cir.setReturnValue(false);
             return;
         }
-        cir.setReturnValue(rule.matchesBlock(block) || TargetFinder.isBackupChest(block));
+        // Any block with a block entity can hold a container; our own search only ever yields
+        // Containers. What the chest is "for" is decided by its contents, checked on arrival.
+        cir.setReturnValue(!block.is(BlockTags.COPPER_CHESTS) && block.hasBlockEntity());
     }
 
     /** Re-validates the destination at the moment the golem actually drops the item in. */

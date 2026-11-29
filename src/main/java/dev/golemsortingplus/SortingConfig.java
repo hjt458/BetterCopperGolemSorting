@@ -17,7 +17,7 @@ public final class SortingConfig {
     public static final ModConfigSpec SPEC;
     private static final ModConfigSpec.ConfigValue<Boolean> ENABLED;
     private static final ModConfigSpec.EnumValue<UnmatchedMode> UNMATCHED;
-    private static final ModConfigSpec.ConfigValue<Boolean> EMPTY_CHEST_BACKUP;
+    private static final ModConfigSpec.ConfigValue<Boolean> USE_EMPTY_CHESTS;
     private static final ModConfigSpec.ConfigValue<Integer> RETURN_BLOCK_TICKS;
     private static final ModConfigSpec.ConfigValue<Boolean> DEBUG;
 
@@ -37,12 +37,12 @@ public final class SortingConfig {
                         "DROP    - deposit like VANILLA and drop whatever does not fit")
                 .defineEnum("unmatched_items", UnmatchedMode.VANILLA);
 
-        EMPTY_CHEST_BACKUP = builder
+        USE_EMPTY_CHESTS = builder
                 .comment(
-                        "Safety net: when a held item has a rule but no container of its destination type is",
-                        "nearby, the golem parks it in the nearest empty plain chest instead of holding it",
-                        "forever. Copper chests never count as a backup. Set false to keep holding instead.")
-                .define("empty_chest_backup", true);
+                        "An empty container has no strategy yet, so it accepts the first item put into it.",
+                        "Set false to only ever fill containers that already hold the same strategy,",
+                        "which means nothing can ever get sorted until the player seeds each chest by hand.")
+                .define("use_empty_chests", true);
 
         RETURN_BLOCK_TICKS = builder
                 .comment(
@@ -79,9 +79,9 @@ public final class SortingConfig {
         }
     }
 
-    public static boolean emptyChestBackup() {
+    public static boolean useEmptyChests() {
         try {
-            return EMPTY_CHEST_BACKUP.get();
+            return USE_EMPTY_CHESTS.get();
         } catch (IllegalStateException notLoaded) {
             return true;
         }

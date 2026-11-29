@@ -1,0 +1,52 @@
+[
+  {
+    "priority": 0,
+    "match": { "creative_tab": "minecraft:building_blocks" },
+    "fallback": "keep"
+  },
+  {
+    "priority": 0,
+    "match": { "creative_tab": "minecraft:colored_blocks" },
+    "fallback": "keep"
+  },
+  {
+    "priority": 0,
+    "match": { "creative_tab": "minecraft:natural_blocks" },
+    "fallback": "keep"
+  },
+  {
+    "priority": 0,
+    "match": { "creative_tab": "minecraft:functional_blocks" },
+    "fallback": "keep"
+  },
+  {
+    "priority": 0,
+    "match": { "creative_tab": "minecraft:redstone_blocks" },
+    "fallback": "keep"
+  },
+  {
+    "priority": 0,
+    "match": { "creative_tab": "minecraft:tools_and_utilities" },
+    "fallback": "keep"
+  },
+  {
+    "priority": 0,
+    "match": { "creative_tab": "minecraft:combat" },
+    "fallback": "keep"
+  },
+  {
+    "priority": 0,
+    "match": { "creative_tab": "minecraft:food_and_drinks" },
+    "fallback": "keep"
+  },
+  {
+    "priority": 0,
+    "match": { "creative_tab": "minecraft:ingredients" },
+    "fallback": "keep"
+  },
+  {
+    "priority": 0,
+    "match": { "creative_tab": "minecraft:spawn_eggs" },
+    "fallback": "keep"
+  }
+]

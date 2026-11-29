@@ -1,17 +1,20 @@
 package dev.golemsortingplus.rule;
 
+import dev.golemsortingplus.sort.CreativeTabIndex;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * One sorting rule: "items matching {@link #matchesItem} belong into blocks matching
- * {@link #matchesBlock}, in slots {@code slotFrom..slotTo}, at most {@code maxPerSlot} per slot".
+ * One sorting rule: "items matching {@link #matchesItem} form one strategy, and their slot range is
+ * {@code slotFrom..slotTo} with at most {@code maxPerSlot} per slot".
+ *
+ * <p>Rules no longer name a destination block. A chest's strategy is derived from what it already
+ * holds ({@link dev.golemsortingplus.sort.PlacementEngine#contentsMatchRule}), so the player decides
+ * what a chest is for by putting the first item into it.
  */
 public final class SortingRule {
     private final Identifier id;
@@ -19,9 +22,9 @@ public final class SortingRule {
     private final List<Item> items;
     @Nullable
     private final TagKey<Item> itemTag;
-    private final List<Block> blocks;
+    /** Vanilla creative tab id (e.g. {@code minecraft:building_blocks}), or null. */
     @Nullable
-    private final TagKey<Block> blockTag;
+    private final Identifier creativeTab;
     private final int slotFrom;
     private final int slotTo;
     private final int maxPerSlot;
@@ -32,17 +35,14 @@ public final class SortingRule {
             int priority,
             List<Item> items,
             @Nullable TagKey<Item> itemTag,
-            List<Block> blocks,
-            @Nullable TagKey<Block> blockTag,
+            @Nullable Identifier creativeTab,
             int slotFrom,
             int slotTo,
             int maxPerSlot,
             Fallback fallback) {
-        if (items.isEmpty() && itemTag == null) {
-            throw new IllegalArgumentException("rule " + id + " matches no item (add match.item, match.items or match.tag)");
-        }
-        if (blocks.isEmpty() && blockTag == null) {
-            throw new IllegalArgumentException("rule " + id + " has no destination block (add destination.block, destination.blocks or destination.tag)");
+        if (items.isEmpty() && itemTag == null && creativeTab == null) {
+            throw new IllegalArgumentException(
+                    "rule " + id + " matches no item (add match.item, match.items, match.tag or match.creative_tab)");
         }
         if (slotFrom < 0 || slotTo < slotFrom) {
             throw new IllegalArgumentException("rule " + id + " has an invalid slot range " + slotFrom + ".." + slotTo);
@@ -55,8 +55,7 @@ public final class SortingRule {
         this.priority = priority;
         this.items = List.copyOf(items);
         this.itemTag = itemTag;
-        this.blocks = List.copyOf(blocks);
-        this.blockTag = blockTag;
+        this.creativeTab = creativeTab;
         this.slotFrom = slotFrom;
         this.slotTo = slotTo;
         this.maxPerSlot = maxPerSlot;
@@ -94,14 +93,10 @@ public final class SortingRule {
         if (!items.isEmpty() && items.contains(stack.getItem())) {
             return true;
         }
-        return itemTag != null && stack.is(holder -> holder.is(itemTag));
-    }
-
-    public boolean matchesBlock(BlockState state) {
-        if (!blocks.isEmpty() && blocks.contains(state.getBlock())) {
+        if (itemTag != null && stack.is(holder -> holder.is(itemTag))) {
             return true;
         }
-        return blockTag != null && state.is(blockTag);
+        return creativeTab != null && CreativeTabIndex.matches(creativeTab, stack);
     }
 
     public boolean slotAllowed(int index) {
@@ -116,6 +111,6 @@ public final class SortingRule {
     @Override
     public String toString() {
         return "SortingRule[" + id + ", priority=" + priority + ", slots=" + slotFrom + ".." + slotTo
-                + ", maxPerSlot=" + maxPerSlot + ", fallback=" + fallback + "]";
+                + ", maxPerSlot=" + maxPerSlot + ", creativeTab=" + creativeTab + ", fallback=" + fallback + "]";
     }
 }

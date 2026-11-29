@@ -27,14 +27,15 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Picks the destination container for the currently held stack.
  *
- * <p>Selection order (per the agreed design):
+ * <p>A chest's strategy is whatever its contents already belong to, so the search is:
  * <ol>
  *   <li>the nearest non-empty container whose whole content is accepted by the rule and that has room;</li>
- *   <li>the nearest empty container accepted by the rule;</li>
+ *   <li>the nearest empty container (unless {@code use_empty_chests} is off);</li>
  *   <li>otherwise no target, so the caller can apply the rule's fallback.</li>
  * </ol>
  * Containers holding items from a different rule are never touched, so a golem will not
- * "contaminate" a chest that belongs to another sorting rule.
+ * "contaminate" a chest that belongs to another sorting rule. Copper chests are the source side and
+ * are never used as a drop target (except when carrying an item back).
  */
 public final class TargetFinder {
     private TargetFinder() {}
@@ -52,8 +53,6 @@ public final class TargetFinder {
         double bestMatchingDistance = Double.MAX_VALUE;
         TransportItemTarget bestEmpty = null;
         double bestEmptyDistance = Double.MAX_VALUE;
-        TransportItemTarget bestBackup = null;
-        double bestBackupDistance = Double.MAX_VALUE;
 
         ChunkPos origin = ChunkPos.containing(golem.blockPosition());
         for (ChunkPos chunkPos : ChunkPos.rangeClosed(origin, chunkRadius).toList()) {
@@ -73,12 +72,11 @@ public final class TargetFinder {
                     continue;
                 }
                 BlockState state = blockEntity.getBlockState();
-                if (isAlreadyVisited(level, pos, state, visited, unreachable)) {
+                if (state.is(BlockTags.COPPER_CHESTS)) {
+                    // Source side: items come out of copper chests, they never get sorted into one.
                     continue;
                 }
-                boolean primaryDestination = rule.matchesBlock(state);
-                boolean backupDestination = !primaryDestination && isBackupChest(state);
-                if (!primaryDestination && !backupDestination) {
+                if (isAlreadyVisited(level, pos, state, visited, unreachable)) {
                     continue;
                 }
 
@@ -91,54 +89,40 @@ public final class TargetFinder {
                 }
 
                 double distance = pos.distToCenterSqr(golem.position());
-                boolean empty = target.container().isEmpty();
-                if (primaryDestination) {
-                    if (empty) {
-                        if (distance < bestEmptyDistance) {
-                            bestEmpty = target;
-                            bestEmptyDistance = distance;
-                        }
-                    } else if (PlacementEngine.contentsMatchRule(target.container(), rule)) {
-                        if (distance < bestMatchingDistance) {
-                            bestMatching = target;
-                            bestMatchingDistance = distance;
-                        }
-                    } else if (SortingConfig.debug()) {
-                        GolemSortingPlus.LOGGER.info(
-                                "Skipping container at {}: it holds items outside rule {}", pos, rule.id());
+                if (target.container().isEmpty()) {
+                    if (SortingConfig.useEmptyChests() && distance < bestEmptyDistance) {
+                        bestEmpty = target;
+                        bestEmptyDistance = distance;
                     }
-                } else if (empty && distance < bestBackupDistance) {
-                    // Nothing of the rule's own type around: park it in a plain empty chest.
-                    bestBackup = target;
-                    bestBackupDistance = distance;
+                } else if (PlacementEngine.contentsMatchRule(target.container(), rule)) {
+                    if (distance < bestMatchingDistance) {
+                        bestMatching = target;
+                        bestMatchingDistance = distance;
+                    }
+                } else if (SortingConfig.debug()) {
+                    GolemSortingPlus.LOGGER.info(
+                            "Skipping container at {}: it holds items outside rule {}", pos, rule.id());
                 }
             }
         }
 
         // A chest that already holds this rule's items is preferred over an empty one,
         // even when the empty one is closer, so that every item keeps one home.
-        TransportItemTarget chosen = bestMatching != null ? bestMatching : bestEmpty != null ? bestEmpty : bestBackup;
+        TransportItemTarget chosen = bestMatching != null ? bestMatching : bestEmpty;
         if (SortingConfig.debug()) {
             if (chosen != null) {
                 GolemSortingPlus.LOGGER.info(
                         "Rule {} -> container at {} ({})",
                         rule.id(),
                         chosen.pos(),
-                        bestMatching != null ? "matching" : bestEmpty != null ? "empty" : "backup chest");
+                        bestMatching != null ? "same strategy" : "empty");
             } else {
                 GolemSortingPlus.LOGGER.info(
-                        "Rule {} matched but no destination container with room is nearby; the golem keeps holding it",
+                        "Rule {} matched but no container with room for it is nearby; the golem keeps holding it",
                         rule.id());
             }
         }
         return Optional.ofNullable(chosen);
-    }
-
-    /** A plain chest (never a copper one) that a full-rule-stack can be parked in as a last resort. */
-    public static boolean isBackupChest(BlockState state) {
-        return SortingConfig.emptyChestBackup()
-                && state.getBlock() instanceof ChestBlock
-                && !state.is(BlockTags.COPPER_CHESTS);
     }
 
     /**
