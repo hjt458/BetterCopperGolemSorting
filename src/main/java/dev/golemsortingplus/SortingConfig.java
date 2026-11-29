@@ -18,6 +18,7 @@ public final class SortingConfig {
     private static final ModConfigSpec.ConfigValue<Boolean> ENABLED;
     private static final ModConfigSpec.EnumValue<UnmatchedMode> UNMATCHED;
     private static final ModConfigSpec.ConfigValue<Boolean> EMPTY_CHEST_BACKUP;
+    private static final ModConfigSpec.ConfigValue<Integer> RETURN_BLOCK_TICKS;
     private static final ModConfigSpec.ConfigValue<Boolean> DEBUG;
 
     static {
@@ -42,6 +43,14 @@ public final class SortingConfig {
                         "nearby, the golem parks it in the nearest empty plain chest instead of holding it",
                         "forever. Copper chests never count as a backup. Set false to keep holding instead.")
                 .define("empty_chest_backup", true);
+
+        RETURN_BLOCK_TICKS = builder
+                .comment(
+                        "Only used by rules with 'fallback': 'return_to_source'.",
+                        "After an item has been carried back to a copper chest, the golem will not pick",
+                        "that item up again for this many ticks (20 ticks = 1 second). This is what stops",
+                        "the take -> no destination -> return -> take loop. 6000 ticks = 5 minutes.")
+                .define("return_block_ticks", 6000);
 
         DEBUG = builder
                 .comment("Log every target search decision. Very chatty, use only while debugging rules.")
@@ -75,6 +84,14 @@ public final class SortingConfig {
             return EMPTY_CHEST_BACKUP.get();
         } catch (IllegalStateException notLoaded) {
             return true;
+        }
+    }
+
+    public static int returnBlockTicks() {
+        try {
+            return Math.max(1, RETURN_BLOCK_TICKS.get());
+        } catch (IllegalStateException notLoaded) {
+            return 6000;
         }
     }
 

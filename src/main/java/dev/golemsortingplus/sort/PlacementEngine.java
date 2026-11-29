@@ -78,6 +78,47 @@ public final class PlacementEngine {
         return hand.isEmpty() ? ItemStack.EMPTY : hand;
     }
 
+    /**
+     * Places {@code hand} into {@code container} without any rule constraints: top up matching
+     * stacks up to the item's own stack size, then use the first empty slots. Used by
+     * {@code fallback: return_to_source}, where the copper chest is a plain drop-off and must not be
+     * restricted by {@code max_per_slot} or {@code slots}.
+     *
+     * @return the remaining stack (the same instance, possibly empty)
+     */
+    public static ItemStack placeLoose(Container container, ItemStack hand) {
+        int size = container.getContainerSize();
+
+        for (int slot = 0; slot < size && !hand.isEmpty(); slot++) {
+            ItemStack existing = container.getItem(slot);
+            if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, hand)) {
+                continue;
+            }
+            int limit = existing.getMaxStackSize();
+            if (existing.getCount() >= limit) {
+                continue;
+            }
+            int moved = Math.min(limit - existing.getCount(), hand.getCount());
+            ItemStack updated = existing.copy();
+            updated.setCount(existing.getCount() + moved);
+            container.setItem(slot, updated);
+            hand.setCount(hand.getCount() - moved);
+        }
+
+        for (int slot = 0; slot < size && !hand.isEmpty(); slot++) {
+            if (!container.getItem(slot).isEmpty()) {
+                continue;
+            }
+            int moved = Math.min(hand.getMaxStackSize(), hand.getCount());
+            ItemStack placed = hand.copy();
+            placed.setCount(moved);
+            container.setItem(slot, placed);
+            hand.setCount(hand.getCount() - moved);
+        }
+
+        return hand.isEmpty() ? ItemStack.EMPTY : hand;
+    }
+
     private static int lastSlot(Container container, SortingRule rule) {
         return Math.min(rule.slotTo(), container.getContainerSize() - 1);
     }

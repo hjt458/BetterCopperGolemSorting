@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Picks the destination container for the currently held stack.
@@ -138,6 +139,101 @@ public final class TargetFinder {
         return SortingConfig.emptyChestBackup()
                 && state.getBlock() instanceof ChestBlock
                 && !state.is(BlockTags.COPPER_CHESTS);
+    }
+
+    /**
+     * Picks the copper chest to carry an item back to ({@code fallback: return_to_source}).
+     *
+     * <p>The chest the golem originally loaded the item from wins whenever it still exists, is
+     * reachable and has room, so items go back where the player put them. Otherwise the nearest
+     * copper chest with room is used. Only containers holding a {@code #minecraft:copper_chests}
+     * block are considered; an empty copper chest is a valid target because this is a drop-off,
+     * not a sorted destination.
+     *
+     * @param preferred the remembered source chest, or {@code null} when unknown
+     */
+    public static Optional<TransportItemTarget> findReturnChest(
+            ServerLevel level,
+            Mob golem,
+            ItemStack held,
+            AABB searchArea,
+            int chunkRadius,
+            @Nullable BlockPos preferred) {
+        Set<GlobalPos> unreachable = golem.getBrain()
+                .getMemory(MemoryModuleType.UNREACHABLE_TRANSPORT_BLOCK_POSITIONS)
+                .orElse(Set.of());
+
+        TransportItemTarget preferredTarget = null;
+        TransportItemTarget nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+
+        ChunkPos origin = ChunkPos.containing(golem.blockPosition());
+        for (ChunkPos chunkPos : ChunkPos.rangeClosed(origin, chunkRadius).toList()) {
+            LevelChunk chunk = level.getChunkSource().getChunkNow(chunkPos.x(), chunkPos.z());
+            if (chunk == null) {
+                continue;
+            }
+            for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
+                BlockPos pos = blockEntity.getBlockPos();
+                if (!searchArea.contains(pos.getX(), pos.getY(), pos.getZ())) {
+                    continue;
+                }
+                BlockState state = blockEntity.getBlockState();
+                if (!state.is(BlockTags.COPPER_CHESTS)) {
+                    continue;
+                }
+                if (contains(level, pos, unreachable)) {
+                    continue;
+                }
+                if (blockEntity instanceof BaseContainerBlockEntity locked && locked.isLocked()) {
+                    continue;
+                }
+                TransportItemTarget target = TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
+                if (target == null || !hasRoom(target.container(), held)) {
+                    continue;
+                }
+                if (pos.equals(preferred)) {
+                    preferredTarget = target;
+                } else {
+                    double distance = pos.distToCenterSqr(golem.position());
+                    if (distance < nearestDistance) {
+                        nearest = target;
+                        nearestDistance = distance;
+                    }
+                }
+            }
+        }
+
+        TransportItemTarget chosen = preferredTarget != null ? preferredTarget : nearest;
+        if (SortingConfig.debug()) {
+            if (chosen != null) {
+                GolemSortingPlus.LOGGER.info(
+                        "No destination for {}; returning it to copper chest at {} ({})",
+                        held.getItem(),
+                        chosen.pos(),
+                        preferredTarget != null ? "source chest" : "nearest chest");
+            } else {
+                GolemSortingPlus.LOGGER.info(
+                        "No destination and no copper chest with room for {}; the golem keeps holding it",
+                        held.getItem());
+            }
+        }
+        return Optional.ofNullable(chosen);
+    }
+
+    /** Loose capacity check for a return trip: any empty slot, or a same-item stack below its stack size. */
+    public static boolean hasRoom(Container container, ItemStack held) {
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            ItemStack existing = container.getItem(slot);
+            if (existing.isEmpty()) {
+                return true;
+            }
+            if (ItemStack.isSameItemSameComponents(existing, held)
+                    && existing.getCount() < existing.getMaxStackSize()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isAlreadyVisited(

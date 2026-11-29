@@ -22,6 +22,10 @@
 
 没有被任何规则匹配的物品由全局配置 `unmatched_items` 决定：`vanilla`（默认，完全按原版走，即放进空箱或已有同类物品的箱子）、`keep`（拿着不动）、`drop`（就地丢下）。
 
+`fallback: return_to_source` 时，找不到合法目标就把物品送回**它取货的那只铜箱**（这只箱子的位置在取货那一刻就记下了）；
+来源箱被拆或已被塞满，则退回最近的有空间铜箱。送回成功后，同一只傀儡在 `return_block_ticks`（默认 6000 tick = 5 分钟）
+内不会再去铜箱拿起同种物品——否则就是"拿起来→找不到目标→送回去→再拿起来"的死循环。
+
 ## 规则文件
 
 放在数据包里：`data/<命名空间>/copper_golem_sorting/rules/<任意名>.json`，改完 `/reload` 立即生效。
@@ -47,7 +51,7 @@
 | `destination.tag` | 二者其一 | 目标方块标签。 |
 | `slots.from` / `slots.to` | 否 | 允许使用的槽位闭区间，默认 `0..255`（实际按容器大小截断）。 |
 | `max_per_slot` | 否 | 每格最多放多少个，默认 `64`；与物品自身堆叠上限取小值。 |
-| `fallback` | 否 | 找不到目标时：`keep`（默认，继续拿着）、`drop`（就地丢下）、`return_to_source`（Phase 2，当前等同 `keep`）。 |
+| `fallback` | 否 | 找不到目标时：`keep`（默认，继续拿着）、`drop`（就地丢下）、`return_to_source`（送回**来源铜箱**；来源箱拆了或塞满了就退回最近的有空间铜箱，送回后该物品在 `return_block_ticks` 内不会被再拿起）。 |
 
 规则校验很严格：物品/方块 id 不存在、`slots` 区间非法、`match`/`destination` 为空都会在加载时抛错，
 该文件被跳过并在日志里留下 `Skipping copper golem sorting rule file ...`，不会影响其它规则。
@@ -72,6 +76,12 @@
 ]
 ```
 
+空手而归也要有交代：绿宝石只认"绿宝石箱"，附近没有就原路送回铜箱（不是攥在手上）。
+
+```json
+{ "priority": 20, "match": { "item": "minecraft:emerald" }, "destination": { "block": "minecraft:chest" }, "fallback": "return_to_source" }
+```
+
 ## 配置
 
 `config/golemsortingplus-local.toml`（26.3 的 `ModConfig.Type.LOCAL`，双端共用的本地配置）：
@@ -80,6 +90,7 @@
 enabled = true
 unmatched_items = "VANILLA"   # VANILLA | KEEP | DROP
 empty_chest_backup = true     # 规则目标类型附近没有时，塞进最近的空普通箱
+return_block_ticks = 6000     # 送回来源箱后，同一物品多少 tick 内不再被拿（6000 = 5 分钟）
 debug_logging = false
 ```
 
@@ -89,7 +100,8 @@ debug_logging = false
 
 - 目标必须是**方块实体容器**（箱子系、木桶、漏斗、熔炉等）；单纯靠 `ChestBlock` 的方块若没有方块实体则不可用。
 - 依赖对 `TransportItemsBetweenContainers` 的 Mixin 注入；与其它同时改写这些方法的 mod 可能冲突。
-- `fallback: return_to_source` 尚未实现（Phase 2）。
+- 送回记录只存在内存里（按傀儡 UUID，最多 256 只）：服务器重启或傀儡被重新生成后遗忘来源箱。
+- 送回冷却按「傀儡 + 物品」计，不区分是哪个铜箱；`return_block_ticks` 调得太小会出现拿—送—再拿的循环。
 
 ## 构建
 
@@ -152,6 +164,15 @@ v0.1.0（Minecraft 26.3 / NeoForge 26.3.0.76）在创造世界 y=200 平台上�
 | 保底箱 | 规则指向木桶、附近无木桶 → 就近空箱 | `Rule ...demo.json_2 -> container at BlockPos{x=0, y=200, z=7} (backup chest)` |
 | `/reload` 热重载 | 改文件后立即生效 | `Loaded 3 copper golem sorting rule(s)`（同时加载了 3 条规则） |
 | 放完收手 | 手上不留东西 | `Found no elements matching HandItems` |
+
+Phase 2（`fallback: return_to_source`）在同场景追加验证：
+
+| 场景 | 预期 | 实测日志 |
+| --- | --- | --- |
+| 金锭 → 木桶，附近无木桶 | 原路送回**来源铜箱** | `No destination for minecraft:gold_ingot; returning it to copper chest at BlockPos{x=2, y=200, z=0} (source chest)`，`/data get` 确认 16 个回到铜箱 |
+| 送回冷却（`return_block_ticks = 6000`） | 5 分钟内不再被拿起 | 该条日志 50 秒内只出现 1 次，铜箱里的金锭不再消失 |
+| 冷却调小（`= 100`）后会重来 | 冷却到期即恢复取货 | 18:56:44 / 18:57:04 / 18:57:22 连续三次同样日志，证明冷却结束会重新尝试并再次送回 |
+
 
 ### 一个必须知道的语义边界
 
