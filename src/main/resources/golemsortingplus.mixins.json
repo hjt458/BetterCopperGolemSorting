@@ -4,6 +4,7 @@
   "package": "dev.golemsortingplus.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "CopperGolemAiMixin",
     "TransportItemsMixin"
   ],
   "injectors": {

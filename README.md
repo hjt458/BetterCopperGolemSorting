@@ -34,6 +34,20 @@
 来源箱被拆或已被塞满，则退回最近的有空间铜箱。送回成功后，同一只傀儡在 `return_block_ticks`（默认 6000 tick = 5 分钟）
 内不会再去铜箱拿起同种物品——否则就是"拿起来→找不到目标→送回去→再拿起来"的死循环。
 
+### 捡地上的掉落物（低优先级兜底）
+
+铜傀儡原本`canPickUpLoot = false`，只做箱到箱的搬运。本 mod 给它加了一层**兜底拾取**，但只在
+**完全没活干**的时候才会发生：搬运行为找不到目标时会写 `TRANSPORT_ITEMS_COOLDOWN_TICKS` 冷却记忆
+（140 tick），新行为就挂在这个记忆存在的窗口里（IDLE 优先级 2，原版闲逛被顺延到 3），
+所以**铜箱里有货、或者存在能收的箱子时，它绝不会跑去捡地上的东西**。
+
+- 只捡「已经落地够久」的：`ground_item_min_age_ticks`，默认 1200 tick（60 秒）；
+  掉落物最多存在 6000 tick（5 分钟）就消失，所以这个值不应超过 6000。
+- 默认只捡「有策略匹配 **且** 当前真的有箱子能收」的物品（`ground_item_only_sortable`），
+  避免捡起来却放不下、退化成抱着物品发呆。
+- 拾取上限 16（与开箱取货一致），并给对方打 `setGuaranteedDrop`，死亡/被剪不会掉一地。
+- 手里已经有东西时不会再去捡。
+
 ## 规则文件
 
 放在数据包里：`data/<命名空间>/copper_golem_sorting/rules/<任意名>.json`，改完 `/reload` 立即生效。
@@ -161,6 +175,12 @@ protect_strategy_containers = false    # true = 只填已属于某条策略的�
 auto_modded_tabs = true                # 其它 mod 的创造标签页自动变成策略（priority -1）
 return_block_ticks = 6000              # 送回来源箱后，同一物品多少 tick 内不再被拿（6000 = 5 分钟）
 debug_logging = false
+
+[ground_pickup]
+pickup_ground_items = true             # 没活干时去捡地上的掉落物
+ground_item_min_age_ticks = 1200       # 落地多久才捡（1200 = 60 秒；掉落物 6000 tick 后消失）
+ground_item_search_radius = 24         # 搜索半径（格）
+ground_item_only_sortable = true       # 只捡「有策略且有箱子能收」的，避免抱着放不下
 ```
 
 `enabled = false` 时整个 mod 完全透明，铜傀儡行为与未安装时一致。
@@ -176,6 +196,8 @@ debug_logging = false
 - 送回记录只存在内存里（按傀儡 UUID，最多 256 只）：服务器重启或傀儡被重新生成后遗忘来源箱。
 - 送回冷却按「傀儡 + 物品」计，不区分是哪个铜箱；`return_block_ticks` 调得太小会出现拿—送—再拿的循环。
 - 创造分类索引在首次使用时按当前服务器构建，`/reload` 会重建；运行中新增分类的 mod 需要重载或重进世界。
+- 地面拾取只在搬运冷却窗口里发生，所以「有整理工作」时地上的物品会一直被忽略，直到活干完。
+- 地面拾取不区分物品来源：玩家刚丢下的东西只要躺够 `ground_item_min_age_ticks` 也会被捡走。
 
 ## 构建
 
@@ -272,6 +294,15 @@ Phase 2（`fallback: return_to_source`）：
 | 面包放进铜箱 | 未分类箱也接（旧版会整箱跳过） | 混装箱面包 8 → 24，铜箱清空 |
 | 石砖放进铜箱 | 只进同策略（building）箱，工具箱拒收 | 工具箱仍 `{count:1, iron_pickaxe}`，building 箱 16 → 32 |
 | `protect_strategy_containers = true` | 未分类箱被跳过、傀儡继续持有 | 混装箱面包仍 24 未变，铜箱清空 |
+
+地面拾取（v0.6.0，y=250 平台；铜箱空、有无策略箱与食物箱）：
+
+| 场景 | 预期 | 实测 |
+| --- | --- | --- |
+| `/summon item ... {Age:2000s}` 面包 8 | 捡起并分拣进食物箱 | 食物箱 8 → 16，地面物品消失 |
+| 刚丢下的面包（Age 523） | 不到 60 秒不捡 | 20 秒后仍在原地，`Age: 523s`，位置 `(2.5, 250, 6.5)` |
+| 同一件物品等到 Age > 1200 | 到点即捡 | 食物箱 16 → 20 |
+| 铜箱有 64 石砖、有目标箱（正在分拣） | 只整理、不捡地上的 | 8 秒后 `execute if entity @e[type=item,...]` 仍报 `STILL_ON_GROUND` |
 
 ### 一个必须知道的语义边界
 

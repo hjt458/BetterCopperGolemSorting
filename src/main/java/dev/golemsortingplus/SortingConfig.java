@@ -20,6 +20,10 @@ public final class SortingConfig {
     private static final ModConfigSpec.ConfigValue<Boolean> PROTECT_STRATEGY_CONTAINERS;
     private static final ModConfigSpec.ConfigValue<Boolean> AUTO_MODDED_TABS;
     private static final ModConfigSpec.ConfigValue<Integer> RETURN_BLOCK_TICKS;
+    private static final ModConfigSpec.ConfigValue<Boolean> PICKUP_GROUND_ITEMS;
+    private static final ModConfigSpec.ConfigValue<Integer> GROUND_ITEM_MIN_AGE_TICKS;
+    private static final ModConfigSpec.ConfigValue<Integer> GROUND_ITEM_SEARCH_RADIUS;
+    private static final ModConfigSpec.ConfigValue<Boolean> GROUND_ITEM_ONLY_SORTABLE;
     private static final ModConfigSpec.ConfigValue<Boolean> DEBUG;
 
     static {
@@ -67,6 +71,33 @@ public final class SortingConfig {
         DEBUG = builder
                 .comment("Log every target search decision. Very chatty, use only while debugging rules.")
                 .define("debug_logging", false);
+
+        builder.pop();
+        builder.comment(
+                        "Ground pickup: when a golem has nothing to sort (the transport behaviour is cooling",
+                        "down) it may walk over and pick up items that have been lying on the ground for a while.",
+                        "Higher priority than idling, lower than any actual sorting work.")
+                .push("ground_pickup");
+
+        PICKUP_GROUND_ITEMS = builder
+                .comment("Master switch for picking items off the ground.")
+                .define("pickup_ground_items", true);
+
+        GROUND_ITEM_MIN_AGE_TICKS = builder
+                .comment(
+                        "How long an item must have been on the ground before it is worth picking up.",
+                        "20 ticks = 1 second, 1200 ticks = 60 seconds. Items despawn at 6000 ticks.")
+                .define("ground_item_min_age_ticks", 1200);
+
+        GROUND_ITEM_SEARCH_RADIUS = builder
+                .comment("Horizontal radius (blocks) the golem looks for dropped items in.")
+                .define("ground_item_search_radius", 24);
+
+        GROUND_ITEM_ONLY_SORTABLE = builder
+                .comment(
+                        "Only pick an item up when a strategy matches it AND a container that can accept it",
+                        "exists right now. Keeps the golem from picking up things it could never put down.")
+                .define("ground_item_only_sortable", true);
 
         builder.pop();
         SPEC = builder.build();
@@ -120,6 +151,38 @@ public final class SortingConfig {
             return DEBUG.get();
         } catch (IllegalStateException notLoaded) {
             return false;
+        }
+    }
+
+    public static boolean pickupGroundItems() {
+        try {
+            return PICKUP_GROUND_ITEMS.get();
+        } catch (IllegalStateException notLoaded) {
+            return true;
+        }
+    }
+
+    public static int groundItemMinAgeTicks() {
+        try {
+            return Math.max(0, GROUND_ITEM_MIN_AGE_TICKS.get());
+        } catch (IllegalStateException notLoaded) {
+            return 1200;
+        }
+    }
+
+    public static int groundItemSearchRadius() {
+        try {
+            return Math.max(1, GROUND_ITEM_SEARCH_RADIUS.get());
+        } catch (IllegalStateException notLoaded) {
+            return 24;
+        }
+    }
+
+    public static boolean groundItemOnlySortable() {
+        try {
+            return GROUND_ITEM_ONLY_SORTABLE.get();
+        } catch (IllegalStateException notLoaded) {
+            return true;
         }
     }
 }
