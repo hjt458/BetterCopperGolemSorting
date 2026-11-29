@@ -5,6 +5,8 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 authors="hjt458"
+# Square icon shown in the mod list and on CurseForge.
+iconFile="logo.png"
 description='''
 Better Copper Golem Sorting 重写铜傀儡"把东西放进哪个箱子"的决策：用数据包规则表把物品分拣到指定容器，
 并优先放进已经装了同策略物品的箱子，装满后再找下一个，而不是只要"箱子里有同种物品"就塞。
