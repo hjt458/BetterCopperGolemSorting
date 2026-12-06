@@ -3,8 +3,11 @@ package dev.bettercoppergolemsorting.sort;
 import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
 import dev.bettercoppergolemsorting.SortingConfig;
 import dev.bettercoppergolemsorting.rule.SortingRule;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
@@ -40,7 +43,27 @@ import org.jetbrains.annotations.Nullable;
  * a drop target (except when carrying an item back).
  */
 public final class TargetFinder {
+    private static final long NO_TARGET_LOG_INTERVAL = 200L;
+    private static final Map<UUID, Long> LAST_NO_TARGET_LOG = new HashMap<>();
+
     private TargetFinder() {}
+
+    /**
+     * Rate-limits the "no container" debug message. A golem can retry its target search every tick
+     * when no chest has room; logging that at INFO once per tick is both noisy and expensive.
+     */
+    private static boolean shouldLogNoTarget(Mob golem, ServerLevel level) {
+        long now = level.getGameTime();
+        Long last = LAST_NO_TARGET_LOG.get(golem.getUUID());
+        if (last != null && now - last < NO_TARGET_LOG_INTERVAL) {
+            return false;
+        }
+        if (LAST_NO_TARGET_LOG.size() > 64) {
+            LAST_NO_TARGET_LOG.entrySet().removeIf(entry -> now - entry.getValue() > 1200L);
+        }
+        LAST_NO_TARGET_LOG.put(golem.getUUID(), now);
+        return true;
+    }
 
     public static Optional<TransportItemTarget> find(
             ServerLevel level, Mob golem, ItemStack held, SortingRule rule, AABB searchArea, int chunkRadius) {
@@ -133,7 +156,7 @@ public final class TargetFinder {
                         rule.id(),
                         chosen.pos(),
                         bestSameStrategy != null ? "same strategy" : "unclassified");
-            } else {
+            } else if (shouldLogNoTarget(golem, level)) {
                 BetterCopperGolemSorting.LOGGER.info(
                         "Rule {} matched but no container with room for it is nearby; the golem keeps holding it",
                         rule.id());
@@ -213,7 +236,7 @@ public final class TargetFinder {
                         held.getItem(),
                         chosen.pos(),
                         preferredTarget != null ? "source chest" : "nearest chest");
-            } else {
+            } else if (shouldLogNoTarget(golem, level)) {
                 BetterCopperGolemSorting.LOGGER.info(
                         "No destination and no copper chest with room for {}; the golem keeps holding it",
                         held.getItem());
