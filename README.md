@@ -148,6 +148,9 @@ bettercoppergolemsorting:copper_golem_sorting/auto/<modid>/main
 /bcgs strategies
 /bcgs strategies minecraft:bread
 /bcgs strategies block 2 200 0
+/bcgs courage
+/bcgs courage set 0.5
+/bcgs courage add -0.2
 ```
 
 物品查询的输出示例（手里拿着一把铁镐，测试数据包里另有一条针对铁镐的规则）：
@@ -338,6 +341,13 @@ Phase 2（`fallback: return_to_source`）：
 - `IDLE` 在 priority 0；`SORTING` 优先于 `PICKUP`；`SORTING`/`PICKUP` 分别 600/200 tick 超时，失败/超时会设 140 tick `TRANSPORT_ITEMS_COOLDOWN_TICKS`，避免永久卡死。
 - `PICKUP` 捡到物品、`SORTING` 停止时主手仍有物品，都会进入 `DELIVERING`；`DELIVERING` 只在主手为空时回 `IDLE`，600 tick 仍找不到容器就丢下物品，并记录 thrower 避免自己立刻捡回。
 - `SortingConfig.debug_logging` 打开时输出状态迁移日志；完整设计见 [combat-state.md](docs/design/combat-state.md)。
+
+## 3b-1 勇气基础（开发中）
+
+- 新增 `courage/` 包与 NeoForge attachment；每个铜傀儡独立保存 `baseCourage`、`killGrowth`、`threatSensitivity`。
+- 出生 `baseCourage = clamp(N(0, 0.2²), -0.5, 0.5)`；目前只计算自身 `A`（血量 + 空手/当前攻击力），`B` 威胁与 `C` 环境/友军暂为 0，待 3b-2。
+- `/bcgs courage` 查看最近 16 格铜傀儡的 `base/A/B/C/combat/stage/hp/dmg`；`set <v>`/`add <v>` 直接改持久 `baseCourage`（范围 -1..1）。
+- 设计见 [combat-state.md](docs/design/combat-state.md) §5；当前未接 ALERT/战斗。
 
 ## 开发与发布分支
 

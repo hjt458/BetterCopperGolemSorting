@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | 入口/配置 | `BetterCopperGolemSorting`、`SortingConfig` | 只做注册、事件、配置绑定；不写业务分支 |
 | 规则 | `rule/` | 数据包解析/校验；纯数据，不碰世界状态 |
+| 勇气数据/计算 | `courage/` | `CourageData`/attachment 持久化；`CourageCalculator` 纯计算，不扫描世界；`CourageService` 唯一读写入口 |
 | 决策/放置 | `sort/`、`mixin/TransportItemsMixin` | 目标选择与放置只在这里；别在 behavior 里复制 |
 | 表现 | `mixin/CopperGolemModelMixin`（client） | 只读 render state；不改服务端数据 |
 | 行为壳 | `mixin/CopperGolemAiMixin`、`PickupGroundItems` | 只挂 Brain behavior；一个 tick 源 |
@@ -35,3 +36,4 @@
 | 2026-12-06 | `mixin/CopperGolemModelMixin.java`、`bettercoppergolemsorting.mixins.json` | 第1档：副手工具单手托举姿态（纯客户端，分支 `26.3-feature-one-hand-tool`） |
 | 2026-12-06 | `docs/design/one-hand-tool.md`、`event/ToolUseEvents.java`、`network/ToolUsePayload.java`、`client/ToolUseClient.java`、`mixin/CopperGolemRendererMixin.java`、`mixin/CopperGolemRenderStateMixin.java` | 第2档：事件+payload 触发，客户端 1s 正弦单手使用动画；已实机验收 |
 | 2026-12-06 | `state/`、`mixin/CopperGolemAiMixin.java`、`mixin/TransportItemsBetweenContainersAccessor.java`、`sort/PickupGroundItems.java`、`docs/design/combat-state.md` | 3a：状态机骨架，SORTING/PICKUP/DELIVERING 接管 IDLE 的搬运/拾取；600t 无容器丢物品；分支 `26.3-feature-state-machine` |
+| 2026-12-06 | `courage/`、`event/CourageEvents.java`、`command/SortingCommand.java`、`BetterCopperGolemSorting.java` | 3b-1：勇气数据/attachment/自身 A 计算/调试命令；B/C 待接 |

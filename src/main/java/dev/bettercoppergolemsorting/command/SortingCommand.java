@@ -2,10 +2,16 @@ package dev.bettercoppergolemsorting.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import dev.bettercoppergolemsorting.courage.CourageData;
+import dev.bettercoppergolemsorting.courage.CourageResult;
+import dev.bettercoppergolemsorting.courage.CourageService;
 import dev.bettercoppergolemsorting.rule.AutoTabRules;
 import dev.bettercoppergolemsorting.rule.SortingRule;
 import dev.bettercoppergolemsorting.sort.StrategyMatcher;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
@@ -18,8 +24,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
@@ -60,7 +69,84 @@ public final class SortingCommand {
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                         .executes(context -> reportBlock(
                                                 context.getSource(),
-                                                BlockPosArgument.getLoadedBlockPos(context, "pos"))))));
+                                                BlockPosArgument.getLoadedBlockPos(context, "pos"))))))
+                .then(courageCommand());
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> courageCommand() {
+        return Commands.literal("courage")
+                .executes(context -> showCourage(context.getSource()))
+                .then(Commands.literal("set")
+                        .then(Commands.argument("value", DoubleArgumentType.doubleArg(-1.0, 1.0))
+                                .executes(context -> setCourage(
+                                        context.getSource(),
+                                        DoubleArgumentType.getDouble(context, "value")))))
+                .then(Commands.literal("add")
+                        .then(Commands.argument("value", DoubleArgumentType.doubleArg(-1.0, 1.0))
+                                .executes(context -> addCourage(
+                                        context.getSource(),
+                                        DoubleArgumentType.getDouble(context, "value")))));
+    }
+
+    private static int showCourage(CommandSourceStack source) {
+        CopperGolem golem = nearestGolem(source);
+        if (golem == null) {
+            source.sendFailure(Component.literal("No copper golem within 16 blocks."));
+            return 0;
+        }
+        CourageData data = CourageService.get(golem);
+        CourageResult result = CourageService.result(golem);
+        source.sendSuccess(
+                () -> Component.literal(String.format(
+                        Locale.ROOT,
+                        "Courage %s: base=%.3f A=%.3f B=%.3f C=%.3f combat=%.3f stage=%s hp=%.1f/%.1f dmg=%.2f",
+                        golem.getUUID(),
+                        data.baseCourage(),
+                        result.self(),
+                        result.threat(),
+                        result.environment(),
+                        result.combatCourage(),
+                        result.stage().id(),
+                        golem.getHealth(),
+                        golem.getMaxHealth(),
+                        attackDamage(golem))),
+                false);
+        return 1;
+    }
+
+    private static int setCourage(CommandSourceStack source, double value) {
+        CopperGolem golem = nearestGolem(source);
+        if (golem == null) {
+            source.sendFailure(Component.literal("No copper golem within 16 blocks."));
+            return 0;
+        }
+        CourageService.update(golem, data -> data.withBaseCourage((float) value));
+        return showCourage(source);
+    }
+
+    private static int addCourage(CommandSourceStack source, double value) {
+        CopperGolem golem = nearestGolem(source);
+        if (golem == null) {
+            source.sendFailure(Component.literal("No copper golem within 16 blocks."));
+            return 0;
+        }
+        CourageService.addBaseCourage(golem, (float) value);
+        return showCourage(source);
+    }
+
+    private static double attackDamage(CopperGolem golem) {
+        var attribute = golem.getAttribute(Attributes.ATTACK_DAMAGE);
+        return attribute == null ? 1.0D : attribute.getValue();
+    }
+
+    private static CopperGolem nearestGolem(CommandSourceStack source) {
+        var pos = source.getPosition();
+        AABB area = new AABB(
+                pos.x - 16.0, pos.y - 16.0, pos.z - 16.0,
+                pos.x + 16.0, pos.y + 16.0, pos.z + 16.0);
+        return source.getLevel().getEntitiesOfClass(CopperGolem.class, area, CopperGolem::isAlive).stream()
+                .min(Comparator.comparingDouble(golem -> golem.distanceToSqr(pos)))
+                .orElse(null);
     }
 
     private static int report(CommandSourceStack source, ItemStack stack) {

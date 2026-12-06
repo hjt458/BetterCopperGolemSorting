@@ -2,6 +2,8 @@ package dev.bettercoppergolemsorting;
 
 import com.mojang.logging.LogUtils;
 import dev.bettercoppergolemsorting.command.SortingCommand;
+import dev.bettercoppergolemsorting.courage.CourageAttachment;
+import dev.bettercoppergolemsorting.event.CourageEvents;
 import dev.bettercoppergolemsorting.rule.RuleLoader;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
@@ -27,6 +29,8 @@ public final class BetterCopperGolemSorting {
 
     public BetterCopperGolemSorting(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.LOCAL, SortingConfig.SPEC);
+        CourageAttachment.ATTACHMENTS.register(modBus);
+        NeoForge.EVENT_BUS.addListener(CourageEvents::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(BetterCopperGolemSorting::onAddServerReloadListeners);
         NeoForge.EVENT_BUS.addListener(BetterCopperGolemSorting::onRegisterCommands);
     }

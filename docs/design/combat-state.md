@@ -897,6 +897,13 @@ combat/
 - 3a 不做勇气、武器搜索、攻击、逃跑、击杀加成、客户端同步；这些从 3b 开始；
 - 调试命令可后补。
 
+### 3b-1 勇气基础（已实现）
+
+- `courage/CourageData`（codec/attachment）、`CourageStage`、`CourageTuning`、`CourageResult`、`CourageCalculator`、`DefaultCourageCalculator`、`CourageAttachment`、`CourageService`、`event/CourageEvents`；
+- 出生 `baseCourage = clamp(N(0,0.2²),-0.5,0.5)`；每个铜傀儡独立保存；`/bcgs courage [set|add]` 调试；
+- 当前只算 `A`（自身血量/当前攻击力），`B`/`C` 暂为 0；铜傀儡没有 `ATTACK_DAMAGE` 属性时按 1.0；
+- 未接 `ThreatScanner`/`ALERT`/战斗，3b-2 再接。
+
 ### 3b 战斗任务
 
 - `FIND_WEAPON/GO_TO_WEAPON/TAKE_WEAPON/FIND_TARGET/APPROACH/ATTACK/RETURN_WEAPON`；
@@ -919,11 +926,11 @@ combat/
 ## 15. 调试命令
 
 ```text
-/golemsortingplus state                 查看当前状态
-/golemsortingplus courage               查看 base / combat / 修正项
-/golemsortingplus courage set <value>   设置 base
-/golemsortingplus courage add <value>   增减 base
-/golemsortingplus force <state>         强制切换状态
+/bcgs courage               查看 base / A / B / C / combat / stage / hp / dmg（3b-1 已实现）
+/bcgs courage set <value>   设置 base（-1..1，3b-1 已实现）
+/bcgs courage add <value>   增减 base（-1..1，3b-1 已实现）
+/bcgs state                 查看当前状态（3a+ 待实现）
+/bcgs force <state>         强制切换状态（3a+ 待实现）
 ```
 
 ## 16. 验收

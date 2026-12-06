@@ -22,7 +22,9 @@ Minecraft 26.3 / NeoForge 26.3.0.76 的铜傀儡分拣模组：保留原版“�
 src/main/java/dev/bettercoppergolemsorting/
 ├─ BetterCopperGolemSorting.java   入口/事件
 ├─ SortingConfig.java              NeoForge 配置
-├─ command/                        /bettercoppergolemsorting 命令
+├─ command/                        /bettercoppergolemsorting 命令（strategies/courage）
+├─ courage/                        3b-1 勇气数据/attachment/A 计算/服务
+├─ event/                          CourageEvents（铜傀儡出生初始化）
 ├─ mixin/                          服务端 AI/搬运 + 客户端模型补丁
 ├─ state/                          3a 状态机（IDLE/SORTING/PICKUP/DELIVERING/ALERT）
 ├─ rule/                           数据包规则解析、校验、自动创造栏规则
@@ -38,6 +40,12 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 ## 核心模块
 | 路径 | 职责 | 关键入口/符号 |
 | --- | --- | --- |
+| `courage/CourageData.java` | 持久勇气数据（base/killGrowth/threatSensitivity），codec + 高斯初始 | `CODEC`、`DEFAULT`、`initial`、`withBaseCourage` |
+| `courage/CourageService.java` | 勇气唯一入口：读/写/加 base、计算 result | `get`、`set`、`addBaseCourage`、`result` |
+| `courage/DefaultCourageCalculator.java` | 3b-1 只算自身 A；B/C 暂 0 | `calculate` |
+| `courage/CourageAttachment.java` | NeoForge attachment 注册 | `ATTACHMENTS`、`COURAGE` |
+| `event/CourageEvents.java` | 服务端实体加入时初始化勇气 | `onEntityJoin` |
+| `command/SortingCommand.java` | strategies/courage 命令 | `courageCommand`、`show/set/addCourage` |
 | `mixin/TransportItemsMixin.java` | 替换目标选择、容器合法性、放下判定、放置实现 | `getTransportTarget`、`isWantedBlock`、`matchesLeavingItemsRequirement`、`putDownItem` |
 | `mixin/CopperGolemModelMixin.java` | 客户端：副手工具的单手托举姿态 | `setupAnim`、`poseHeldItemArmsIfStill` |
 | `mixin/CopperGolemAiMixin.java` | 把 IDLE 的 transport/pickup 换成状态机行为 | `getActivities` |
@@ -55,6 +63,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 | `docs/design/one-hand-tool.md` | 第2档“单手使用动画”的方案与最终实现说明：事件+payload 触发、1s 正弦动画、测试、回滚 | 顶部最终实现说明、5.2 触发、5.4 动画 |
 
 ## 功能清单
+- 3b-1：每个铜傀儡持久 `baseCourage`（出生高斯，范围 -1..1），`/bcgs courage [set|add]` 可查/改；当前只算自身 A，B/C 待 3b-2。
 - 按数据包规则把物品分拣到指定容器，避免污染别的策略箱。
 - 空箱/混装箱视为未分类，先到先得；`protect_strategy_containers` 可只填已分类箱。
 - 自动把模组创造栏变成低优先级规则（`auto_modded_tabs`）。
@@ -89,6 +98,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 ## 未确认
 - 没有自动化测试；客户端动画只能进游戏目视验收。
 - 第1档已用副手铁镐做过静态截图验收（`mc_acceptance.png`）；第2档已实机右键验收（1s 正弦，不再鬼畜），实现见 `docs/design/one-hand-tool.md` 顶部说明。
+- 3b-1 已实机验证 `/bcgs courage`（base=-0.158/A=0.091）、`set 0.5`、保存退出重进后 `base=0.500/A=0.635/stage=brave` 仍持久；B/C 仍为 0。
 
 ## 指纹
-`HEAD`（功能分支 `26.3-feature-state-machine`；3a 状态机；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
+`HEAD`（功能分支 `26.3-feature-state-machine`；3a 状态机 + 3b-1 勇气基础；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
