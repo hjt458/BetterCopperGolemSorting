@@ -48,6 +48,17 @@
 - 拾取上限 16（与开箱取货一致），并给对方打 `setGuaranteedDrop`，死亡/被剪不会掉一地。
 - 手里已经有东西时不会再去捡。
 
+### 副手工具的单手姿态（客户端）
+
+铜傀儡的主手仍然是搬运货物的槽位，副手可以放工具或其它物品。原版只要任意一只手有物品，就会播放
+`COPPER_GOLEM_WALK_ITEM` 并把**双臂**抬成抱箱姿势；本 mod 在客户端把“主手空、副手有物品、且处于
+`IDLE`”的情况改成单手托举：只抬起副手臂，主手臂继续按走路摆动。
+
+- 纯表现，不改变 AI、transport、掉落或物品使用；副手工具不会因此获得挖掘/攻击能力。
+- 只在 `IDLE` 生效；取货/放货的交互动画仍走原版双手姿势，避免 `translateToHand` 的交互缩放错位。
+- 主手有物品时仍保持原版双手抱——主手是 transport 的货物缓冲，刻意不做单手化。
+- 给副手物品：`/item replace entity @e[type=copper_golem,limit=1] weapon.offhand with minecraft:iron_pickaxe`。
+
 ## 规则文件
 
 放在数据包里：`data/<命名空间>/copper_golem_sorting/rules/<任意名>.json`，改完 `/reload` 立即生效。
@@ -319,6 +330,13 @@ Phase 2（`fallback: return_to_source`）：
 `matched but no destination container with room is nearby; the golem keeps holding it`），
 每 140 tick 重试一次。这是「混合内容整箱跳过」的必然结果，不是 bug。
 多放几个空箱，或者把那类物品的单条规则改成 `return_to_source`，就能收场。
+
+## 开发与发布分支
+
+- 版本主线：`<mc_version>-main`，当前为 `26.3-main`；**只有这些版本主线可以发布**。
+- 新功能：从对应版本主线拉 `<mc_version>-feature-<slug>`（例如 `26.3-feature-one-hand-tool`），验证后再合并回版本主线。
+- 新 Minecraft 版本：从上一版本主线新建 `<new_version>-main`，旧版本主线保留，不把不同 MC 版本混在同一条主线。
+- 旧 `main` 不再接收功能或发布，只保留历史。
 
 ## 许可证
 

@@ -7,6 +7,9 @@
     "CopperGolemAiMixin",
     "TransportItemsMixin"
   ],
+  "client": [
+    "CopperGolemModelMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

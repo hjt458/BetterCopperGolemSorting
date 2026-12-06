@@ -1,0 +1,35 @@
+# Better Copper Golem Sorting · 代码规范
+> 生成: 2026-12-06 14:41 · 依据: 现有代码/README；改动后同步刷新
+
+## 分层
+| 层 | 位置 | 规则 |
+| --- | --- | --- |
+| 入口/配置 | `BetterCopperGolemSorting`、`SortingConfig` | 只做注册、事件、配置绑定；不写业务分支 |
+| 规则 | `rule/` | 数据包解析/校验；纯数据，不碰世界状态 |
+| 决策/放置 | `sort/`、`mixin/TransportItemsMixin` | 目标选择与放置只在这里；别在 behavior 里复制 |
+| 表现 | `mixin/CopperGolemModelMixin`（client） | 只读 render state；不改服务端数据 |
+| 行为壳 | `mixin/CopperGolemAiMixin`、`PickupGroundItems` | 只挂 Brain behavior；一个 tick 源 |
+
+## 硬规则
+1. 客户端类只能进 `bettercoppergolemsorting.mixins.json` 的 `"client"` 列表；服务端代码不得 import 客户端类。
+2. 目标容器决策的唯一入口是 `TransportItemsMixin.getTransportTarget` + `TargetFinder`；新增容器来源接在 `TargetFinder`。
+3. 不新增第三方依赖；只用 Minecraft/NeoForge/Java 标准库。
+4. 用户可调参数进 `SortingConfig`，逻辑里不写死开关/数值；内部动画常量可写死并注释来源。
+5. 不另起 tick 循环；新行为挂在 Brain 的 ActivityData 里，和 transport 共享 tick。
+6. `CopperGolemState` 是 5 值表现枚举，不扩展；新表现用独立同步字段/客户端 mixin。
+7. 铜傀儡主手 = transport 货物缓冲；副手 = 非货物（工具/展示）。改主手逻辑必须同时处理 transport。
+8. 不整体 `@Overwrite` 原版方法；优先 `@Inject`/`@ModifyVariable`/小范围 `@Redirect`，保留其他 mod 的兼容。
+9. 分支：新功能必须从 `<mc_version>-main` 拉 `<mc_version>-feature-<slug>`；`*-main` 只接受合并/发布提交，发布 tag 只打在 `*-main` 上；旧 `main` 不再用于开发或发布。
+
+## 改动协议
+1. 先确认当前分支：功能改动必须在 `<mc_version>-feature-*`；`*-main` 只做合并/发布。
+2. 先读 `workspace-brief.md` 和本文件，确认改哪层、是否会动 transport/规则语义。
+3. 新文件/新包同步更新 brief 的目录树、模块表、改哪里、指纹。
+4. 每次改完跑 `./gradlew build`；涉及渲染/动画再进 `runClient` 目视。
+5. 用户可见变化写 `CHANGELOG.md`；配置/规则格式变化写 README。
+6. 不提交 `build/`、`run/`、`.gradle/`；源文件 UTF-8 无 BOM。
+
+## 变更索引
+| 日期 | 文件 | 摘要 |
+| --- | --- | --- |
+| 2026-12-06 | `mixin/CopperGolemModelMixin.java`、`bettercoppergolemsorting.mixins.json` | 第1档：副手工具单手托举姿态（纯客户端，分支 `26.3-feature-one-hand-tool`） |

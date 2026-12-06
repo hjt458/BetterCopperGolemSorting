@@ -1,0 +1,84 @@
+# Better Copper Golem Sorting · 工作区简介
+> 生成: 2026-12-06 14:40 · 覆盖: src/main、build.gradle、mixins.json、README
+
+## 一句话
+Minecraft 26.3 / NeoForge 26.3.0.76 的铜傀儡分拣模组：保留原版“从铜箱取货、走到目标、放下”的搬运行为，只替换“放到哪个容器、怎么放”的决策，并额外提供冷却期捡地面掉落物的兜底行为。
+
+## 分支与发布
+- 版本主线：`26.3-main`（由旧 `main` 重命名）；**只有 `*-main` 版本主线可以发布**。
+- 功能开发：从对应版本主线拉 `<mc_version>-feature-<slug>`，例如当前 `26.3-feature-one-hand-tool`；功能不直接提交到 `26.3-main`。
+- 新 MC 版本：从上一版本主线拉 `<new_version>-main`，旧版本主线保留，不混版本。
+- 旧 `main` 不再接收功能或发布；远端若仍有 `main`，只作历史分支。
+- 发布 tag/Release 只打在 `<mc_version>-main` 上。
+
+## 技术栈与运行
+- Java 25、NeoForge 26.3.0.76、ModDevGradle 2.0.148；Mixin（`bettercoppergolemsorting.mixins.json`）。
+- 构建：`./gradlew build`；客户端：`./gradlew runClient`；服务端：`./gradlew runServer`。
+- 模组入口：`dev.bettercoppergolemsorting.BetterCopperGolemSorting`；配置 `SortingConfig`（LOCAL）。
+- 没有独立测试源码；验收以 `./gradlew build` + 游戏内/客户端目视为准。
+
+## 目录结构
+```text
+src/main/java/dev/bettercoppergolemsorting/
+├─ BetterCopperGolemSorting.java   入口/事件
+├─ SortingConfig.java              NeoForge 配置
+├─ command/                        /bettercoppergolemsorting 命令
+├─ mixin/                          服务端 AI/搬运 + 客户端模型补丁
+├─ rule/                           数据包规则解析、校验、自动创造栏规则
+└─ sort/                           目标搜索、策略解析、放置、回送、地面拾取
+src/main/resources/
+├─ bettercoppergolemsorting.mixins.json
+└─ data/.../rules/creative_tabs.json
+src/main/templates/META-INF/neoforge.mods.toml
+```
+
+## 核心模块
+| 路径 | 职责 | 关键入口/符号 |
+| --- | --- | --- |
+| `mixin/TransportItemsMixin.java` | 替换目标选择、容器合法性、放下判定、放置实现 | `getTransportTarget`、`isWantedBlock`、`matchesLeavingItemsRequirement`、`putDownItem` |
+| `mixin/CopperGolemModelMixin.java` | 客户端：副手工具的单手托举姿态 | `setupAnim`、`poseHeldItemArmsIfStill` |
+| `mixin/CopperGolemAiMixin.java` | 往 IDLE 优先级 2 插入地面拾取行为 | `getActivities` |
+| `sort/TargetFinder.java` | 按策略/未分类/回送找目标容器 | `find`、`findReturnChest` |
+| `sort/StrategyResolver.java` | 由箱内内容判定容器策略 | `containerStrategy`、`accepts` |
+| `sort/PlacementEngine.java` | merge_first 放置、槽位上限 | `canAccept`、`place`、`placeLoose` |
+| `rule/RuleLoader.java` / `RuleParser.java` | 数据包规则加载与校验 | `RuleLoader`、`RuleParser` |
+| `sort/PickupGroundItems.java` | 冷却期捡地面掉落物 | `PickupGroundItems` |
+| `SortingConfig.java` | 全局开关、未匹配策略、地面拾取参数 | `enabled`、`unmatched`、`pickupGroundItems` |
+
+## 功能清单
+- 按数据包规则把物品分拣到指定容器，避免污染别的策略箱。
+- 空箱/混装箱视为未分类，先到先得；`protect_strategy_containers` 可只填已分类箱。
+- 自动把模组创造栏变成低优先级规则（`auto_modded_tabs`）。
+- 找不到目标时按 `fallback`：`keep` / `drop` / `return_to_source`。
+- 搬运冷却期（无目标）才捡地面掉落物，优先级低于分拣。
+- `/bettercoppergolemsorting` 查询规则/策略。
+
+## 主流程
+1. `CopperGolem` 原版 transport 空手从铜箱取货。
+2. 手持物品时 `TransportItemsMixin.getTransportTarget` 调 `RuleManager` + `TargetFinder` 选容器。
+3. 到达后 `matchesLeavingItemsRequirement` 复核策略，`putDownItem` 用 `PlacementEngine` 放置。
+4. 找不到目标写 140 tick 冷却；`PickupGroundItems` 在冷却窗口内捡地面物品。
+
+## 改哪里
+| 想改什么 | 先看 | 注意 |
+| --- | --- | --- |
+| 分拣目标/容器类型 | `TransportItemsMixin`、`TargetFinder` | 别绕过 `StrategyResolver` 的“未分类”语义 |
+| 放置规则/槽位 | `PlacementEngine`、`SortingRule` | 保持 `merge_first` 与 `max_per_slot` |
+| 规则文件格式 | `RuleParser`、`RuleLoader` | 校验失败只跳过该文件，不影响其它规则 |
+| 地面拾取 | `PickupGroundItems`、`CopperGolemAiMixin` | 只在 transport 冷却期工作，别和 transport 抢 |
+| 铜傀儡外观/动画 | `mixin/CopperGolemModelMixin`（client） | 只能进 `"client"` mixin 列表；不改 `CopperGolemState`；主手是货物，副手才是工具 |
+| 配置项 | `SortingConfig` | 用户可调数值不要写死在逻辑里 |
+
+## 约定与坑
+- 服务端逻辑只在 `mixin`/`sort`/`rule`；客户端模型代码必须放 `"client"` mixin 列表，服务端不能加载客户端类。
+- `TransportItemsMixin` 是目标决策的唯一入口；新增目标来源要接在 `TargetFinder`，不要在 behavior 里另写一套。
+- 铜傀儡主手是 transport 货物缓冲；副手不参与 transport，适合放纯展示/工具。
+- `CopperGolemState` 只有 5 个表现状态，不要扩展它来做新 AI 状态。
+- 构建会写 `build/`；源文件 UTF-8 无 BOM。
+
+## 未确认
+- 没有自动化测试；客户端动画只能进游戏目视验收。
+- `runClient` 是否能在本机沙箱直接启动未验证。
+
+## 指纹
+`45498e8`（git HEAD；改代码后刷新）
