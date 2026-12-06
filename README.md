@@ -352,7 +352,7 @@ Phase 2（`fallback: return_to_source`）：
 
 - `B` 由 `ThreatScanner` 采集：主目标优先 `alertCandidate`，否则 Brain `ATTACK_TARGET`/`getTarget`；其他敌人只收目标为铜傀儡的 `Enemy`，最多 8 个。
 - `C` 由 `EnvironmentCourage` 计算：维度/生物群系、天气、时间、16 格内友军；友军只加环境项，不进 `A`。
-- `AlertWatcher`：外层 32 格/200 tick、内层 20 格/20 tick，只对能寻路到铜傀儡的 `Enemy` 报警；`ALERT` 期间停分拣/拾取，威胁消失回 `returnState`。
+- `AlertWatcher`：外层 32 格/200 tick（候选仍须在 20 格内）、内层 20 格/20 tick，只对能寻路到铜傀儡的 `Enemy` 报警；被 `Enemy` 攻击立即报警，玩家攻击不算。`ALERT` 期间停分拣/拾取，威胁消失回 `returnState`。
 - 设计见 [combat-state.md](docs/design/combat-state.md) §3.1/§5/§7；3b-2 不接战斗/逃跑，`COMBAT`/`FLEE_*` 仍是占位。
 
 ## 开发与发布分支

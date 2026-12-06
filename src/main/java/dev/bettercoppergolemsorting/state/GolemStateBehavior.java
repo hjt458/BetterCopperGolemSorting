@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.Behavior.Status;
@@ -23,6 +24,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.animal.golem.CopperGolemState;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import org.jetbrains.annotations.Nullable;
@@ -80,10 +82,23 @@ public final class GolemStateBehavior extends Behavior<CopperGolem> implements G
     @Override
     protected void tick(ServerLevel level, CopperGolem golem, long gameTime) {
         this.machine.tick(level, golem, gameTime);
-        if (isNormalWork(this.machine.state())
-                && this.alertWatcher.tickOuter(level, golem, gameTime) != null) {
+        if (!isNormalWork(this.machine.state())) {
+            return;
+        }
+        if (wasHurtByEnemy(golem)) {
+            this.machine.transitionTo(GolemState.ALERT, level, golem, gameTime);
+            return;
+        }
+        if (this.alertWatcher.tickOuter(level, golem, gameTime) != null) {
             this.machine.transitionTo(GolemState.ALERT, level, golem, gameTime);
         }
+    }
+
+    private static boolean wasHurtByEnemy(CopperGolem golem) {
+        LivingEntity attacker = golem.getLastHurtByMob();
+        return attacker instanceof Enemy
+                && attacker.isAlive()
+                && golem.tickCount - golem.getLastHurtByMobTimestamp() <= 20;
     }
 
     private static boolean isNormalWork(GolemState state) {

@@ -30,7 +30,7 @@ public final class AlertWatcher {
             return null;
         }
         nextOuterScan = gameTime + OUTER_INTERVAL;
-        this.lastCandidate = findReachable(level, golem, OUTER_RADIUS, OUTER_PROBE_LIMIT);
+        this.lastCandidate = findReachable(level, golem, OUTER_RADIUS, OUTER_PROBE_LIMIT, INNER_RADIUS);
         return this.lastCandidate;
     }
 
@@ -47,18 +47,19 @@ public final class AlertWatcher {
                 && candidate.distanceToSqr(golem) <= INNER_RADIUS * INNER_RADIUS) {
             return candidate;
         }
-        return findReachable(level, golem, INNER_RADIUS, 1);
+        return findReachable(level, golem, INNER_RADIUS, 1, INNER_RADIUS);
     }
 
     private static @Nullable LivingEntity findReachable(
-            ServerLevel level, CopperGolem golem, double radius, int probeLimit) {
+            ServerLevel level, CopperGolem golem, double radius, int probeLimit, double acceptRadius) {
         List<LivingEntity> candidates = level.getEntitiesOfClass(
                 LivingEntity.class,
                 golem.getBoundingBox().inflate(radius),
                 entity -> entity != golem
                         && entity.isAlive()
                         && !entity.isRemoved()
-                        && entity instanceof Enemy);
+                        && entity instanceof Enemy
+                        && entity.distanceToSqr(golem) <= acceptRadius * acceptRadius);
         candidates.sort(Comparator.comparingDouble(entity -> entity.distanceToSqr(golem)));
         int probes = 0;
         for (LivingEntity candidate : candidates) {

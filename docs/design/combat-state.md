@@ -140,7 +140,7 @@ FLEE_START
 
 内层 `ALERT` 扫描：
 
-- 进入 `ALERT` 立即扫一次，之后每 **20 tick（1s）** 一次，半径 **20 格**。
+- 进入 `ALERT` 后第 20 tick 首次内层扫描，之后每 **20 tick（1s）** 一次，半径 **20 格**；外层候选的 `lastCandidate` 在内层优先复用，避免刚进入就因重复寻路失败退出。
 - 同样要求“敌人能寻路到铜傀儡”；没有可达威胁 -> 回进入前状态（`SORTING`/`PICKUP`/`IDLE`），不是统一回 `IDLE`。
 - `ALERT` 记录 `returnState`；`returnState` 已失效时由该状态自己的 tick 回 `IDLE`。
 - 门开后的最坏发现延迟是外层 200 tick；期间被攻击仍会立即 `ALERT`，所以不会挨打不还手。
