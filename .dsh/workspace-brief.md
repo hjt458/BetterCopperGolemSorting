@@ -108,4 +108,4 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-2 已实机验证：夜晚 C=-0.060、`combat=0.695`；僵尸可寻路时 `IDLE -> ALERT`，威胁离开后 `ALERT -> returnState`；无 `Unregistered memory`/Exception。
 
 ## 指纹
-`31da381`（功能分支 `26.3-feature-state-machine`；3a 状态机 + 3b-1 勇气基础 + 3b-2 威胁/环境/ALERT；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
+`bfe8e58`（功能分支 `26.3-feature-state-machine`；3a 状态机 + 3b-1 勇气基础 + 3b-2 威胁/环境/ALERT；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
