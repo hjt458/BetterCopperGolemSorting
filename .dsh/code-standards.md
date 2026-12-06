@@ -37,3 +37,4 @@
 | 2026-12-06 | `docs/design/one-hand-tool.md`、`event/ToolUseEvents.java`、`network/ToolUsePayload.java`、`client/ToolUseClient.java`、`mixin/CopperGolemRendererMixin.java`、`mixin/CopperGolemRenderStateMixin.java` | 第2档：事件+payload 触发，客户端 1s 正弦单手使用动画；已实机验收 |
 | 2026-12-06 | `state/`、`mixin/CopperGolemAiMixin.java`、`mixin/TransportItemsBetweenContainersAccessor.java`、`sort/PickupGroundItems.java`、`docs/design/combat-state.md` | 3a：状态机骨架，SORTING/PICKUP/DELIVERING 接管 IDLE 的搬运/拾取；600t 无容器丢物品；分支 `26.3-feature-state-machine` |
 | 2026-12-06 | `courage/`、`event/CourageEvents.java`、`command/SortingCommand.java`、`BetterCopperGolemSorting.java` | 3b-1：勇气数据/attachment/自身 A 计算/调试命令；B/C 待接 |
+| 2026-12-06 | `courage/ThreatScanner.java`、`courage/EnvironmentCourage.java`、`courage/CourageCollector.java`、`state/alert/`、`GolemStateBehavior.java`、`combat-state.md` | 3b-2：B 威胁/目标过滤、C 环境/友军、A/B/C 聚合、ALERT 外层/内层扫描；不接战斗 |
