@@ -2,6 +2,10 @@ package dev.bettercoppergolemsorting.state;
 
 import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
 import dev.bettercoppergolemsorting.state.alert.AlertState;
+import dev.bettercoppergolemsorting.state.combat.CombatState;
+import dev.bettercoppergolemsorting.state.flee.ExitFleeState;
+import dev.bettercoppergolemsorting.state.flee.FleeRetreatState;
+import dev.bettercoppergolemsorting.state.flee.FleeStartState;
 import dev.bettercoppergolemsorting.state.normal.DeliveringState;
 import dev.bettercoppergolemsorting.state.normal.IdleState;
 import dev.bettercoppergolemsorting.state.normal.PickupState;
@@ -9,7 +13,9 @@ import dev.bettercoppergolemsorting.state.normal.SortingState;
 import java.util.EnumMap;
 import java.util.Map;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Per-golem state machine. It is ticked by one Brain behaviour, {@code GolemStateBehavior}, so the
@@ -23,6 +29,9 @@ public final class GolemStateMachine {
     private long stateEnteredAt;
     private long carryingSince = -1L;
     private boolean running;
+    private @Nullable LivingEntity combatTarget;
+    private @Nullable LivingEntity alertCandidate;
+    private long nextAttackTick;
 
     public GolemStateMachine(GolemStateHost host) {
         this.host = host;
@@ -31,12 +40,11 @@ public final class GolemStateMachine {
         handlers.put(GolemState.PICKUP, new PickupState());
         handlers.put(GolemState.DELIVERING, new DeliveringState());
         handlers.put(GolemState.ALERT, new AlertState());
-        PlaceholderState placeholder = new PlaceholderState();
-        handlers.put(GolemState.COMBAT, placeholder);
-        handlers.put(GolemState.FLEE_START, placeholder);
-        handlers.put(GolemState.FLEE_RETREAT, placeholder);
-        handlers.put(GolemState.FLEE_PLAY_DEAD, placeholder);
-        handlers.put(GolemState.EXIT_FLEE, placeholder);
+        handlers.put(GolemState.COMBAT, new CombatState());
+        handlers.put(GolemState.FLEE_START, new FleeStartState());
+        handlers.put(GolemState.FLEE_RETREAT, new FleeRetreatState());
+        handlers.put(GolemState.FLEE_PLAY_DEAD, new PlaceholderState());
+        handlers.put(GolemState.EXIT_FLEE, new ExitFleeState());
     }
 
     public void start(ServerLevel level, CopperGolem golem, long gameTime) {
@@ -113,6 +121,30 @@ public final class GolemStateMachine {
 
     public long carryingTicks(long gameTime) {
         return carryingSince < 0L ? 0L : Math.max(0L, gameTime - carryingSince);
+    }
+
+    public @Nullable LivingEntity combatTarget() {
+        return combatTarget;
+    }
+
+    public void setCombatTarget(@Nullable LivingEntity target) {
+        combatTarget = target;
+    }
+
+    public @Nullable LivingEntity alertCandidate() {
+        return alertCandidate;
+    }
+
+    public void setAlertCandidate(@Nullable LivingEntity candidate) {
+        alertCandidate = candidate;
+    }
+
+    public long nextAttackTick() {
+        return nextAttackTick;
+    }
+
+    public void setNextAttackTick(long tick) {
+        nextAttackTick = tick;
     }
 
     public GolemStateHost host() {

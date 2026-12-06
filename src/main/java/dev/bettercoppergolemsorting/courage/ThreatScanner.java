@@ -9,6 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.phys.AABB;
@@ -74,6 +75,9 @@ public final class ThreatScanner {
     private static boolean isTargeting(LivingEntity entity, CopperGolem golem) {
         if (entity instanceof Mob mob && mob.getTarget() == golem) {
             return true;
+        }
+        if (!entity.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.REGISTERED)) {
+            return false;
         }
         return entity.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null) == golem;
     }

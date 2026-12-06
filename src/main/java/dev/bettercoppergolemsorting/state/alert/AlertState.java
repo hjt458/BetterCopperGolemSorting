@@ -1,9 +1,13 @@
 package dev.bettercoppergolemsorting.state.alert;
 
+import dev.bettercoppergolemsorting.courage.CourageResult;
+import dev.bettercoppergolemsorting.courage.CourageService;
+import dev.bettercoppergolemsorting.courage.CourageTuning;
 import dev.bettercoppergolemsorting.state.GolemState;
 import dev.bettercoppergolemsorting.state.GolemStateHandler;
 import dev.bettercoppergolemsorting.state.GolemStateMachine;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,9 +34,20 @@ public final class AlertState implements GolemStateHandler {
             return;
         }
         nextScan = gameTime + AlertWatcher.INNER_INTERVAL;
-        if (watcher.findInner(level, golem) == null) {
+        LivingEntity candidate = watcher.findInner(level, golem);
+        if (candidate == null) {
             machine.transitionTo(returnState == null ? GolemState.IDLE : returnState, level, golem, gameTime);
+            return;
         }
+        machine.setAlertCandidate(candidate);
+        CourageResult courage = CourageService.result(golem, candidate);
+        machine.transitionTo(
+                courage.combatCourage() >= CourageTuning.COMBAT_ENTER
+                        ? GolemState.COMBAT
+                        : GolemState.FLEE_START,
+                level,
+                golem,
+                gameTime);
     }
 
     @Override

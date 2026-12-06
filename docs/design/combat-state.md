@@ -1,9 +1,9 @@
 # 铜傀儡状态机 · 分拣/预警/战斗整体方案
 
-> 状态：设计稿，3a 尚未实现  
+> 状态：3a/3b-1/3b-2 已实现；3b-3 最小战斗/逃跑已实现，3b-4 细化待做  
 > 适用：Minecraft 26.3 / NeoForge 26.3.0.76 / Better Copper Golem Sorting  
 > 主线：`26.3-main`（当前 `ab14777`，第 2 档已合入，未发布）  
-> 3a 分支：计划从 `26.3-main` 拉 `26.3-feature-combat-state`  
+> 功能分支：`26.3-feature-state-machine`，从 `26.3-main` 拉出  
 > 日期：2026-12-06
 
 ## 0. 结论
@@ -889,10 +889,10 @@ combat/
 
 ## 14. 分阶段
 
-### 3a 骨架
+### 3a 骨架（已实现）
 
 - `GolemState`、`GolemStateMachine`、`GolemStateHandler`、`GolemStateHost`、`GolemContext`（后续）`StateCondition`/`Transition`；
-- `GolemState` 定义 `IDLE/SORTING/PICKUP/DELIVERING/ALERT/COMBAT/FLEE_START/FLEE_RETREAT/FLEE_PLAY_DEAD/EXIT_FLEE`；3a 只接 `IDLE/SORTING/PICKUP/DELIVERING`，`ALERT` 由 3b-2 接入，战斗/逃跑状态占位；
+- `GolemState` 定义 `IDLE/SORTING/PICKUP/DELIVERING/ALERT/COMBAT/FLEE_START/FLEE_RETREAT/FLEE_PLAY_DEAD/EXIT_FLEE`；3a 只接 `IDLE/SORTING/PICKUP/DELIVERING`，`ALERT` 由 3b-2 接入，战斗/逃跑由 3b-3 接入；
 - `SORTING`/`PICKUP` 由 `GolemStateBehavior` 手动 tick 原版 transport 与 `PickupGroundItems`；`DELIVERING` 处理“手里有物品但还没进容器”的收尾，600 tick 仍无容器则丢下物品回 `IDLE`；
 - 3a 不做勇气、武器搜索、攻击、逃跑、击杀加成、客户端同步；这些从 3b 开始；
 - 调试命令可后补。
@@ -909,12 +909,25 @@ combat/
 - `ThreatScanner`（半径 20，secondary 最多 8）、`ThreatSnapshot`/`EnemyThreat`、`EnvironmentCourage`、`CourageCollector`/`CourageInputs`；
 - `AlertPathProbe` 直接 `PathFinder` 探测，不写敌人导航；`AlertWatcher` 外层 32 格/200 tick、内层 20 格/20 tick，只认可达 `Enemy`；
 - `AlertState` 进入停分拣/拾取，记 `returnState`，每 20 tick 内层复查，威胁消失回 `returnState`；
-- `COMBAT`/`FLEE_*` 仍占位，3b-2 不做战斗/逃跑。
+- `COMBAT`/`FLEE_*` 由 3b-3 接入，3b-2 本身不战斗。
+
+### 3b-3 最小战斗/逃跑（已实现）
+
+- `CourageTuning`：`COMBAT_ENTER=-0.55`、`COMBAT_LEAVE=-0.70`、`COMBAT_REENTER=-0.45`、`COMBAT_MIN_ENGAGE_TICKS=60`、`FLEE_MIN_TICKS=100`、`FLEE_MAX_TICKS=400`；
+- `AlertState` 有 candidate 时计算勇气：`combat >= COMBAT_ENTER` -> `COMBAT`，否则 `FLEE_START`；
+- `CombatState`：锁 `combatTarget`，追到 3 格内且有视线时每 20 tick `doHurtTarget` + 主手挥动；目标死亡/移除/换维度后重新取 `ThreatScanner` primary，无目标回 `IDLE`；3b-3 不做正式 `FIND/GO/TAKE/RETURN_WEAPON`，主手有什么用什么；
+- `FleeStartState`：扣 `FLEE_COURAGE_PENALTY=0.04`，停工作后立即转 `FLEE_RETREAT`；
+- `FleeRetreatState`：远离 primary 12 格，最多 400 tick 或目标失效 -> `EXIT_FLEE`；
+- `ExitFleeState`：停导航、清 target，回 `IDLE`；
+- `CopperGolemAttributesMixin`：原版铜傀儡没有 `ATTACK_DAMAGE`，给 `createAttributes()` 补 base 1.0，否则 `Mob.doHurtTarget` 会抛 `Can't find attribute minecraft:attack_damage`；
+- `ThreatScanner.isTargeting` 用 `Brain.checkMemory(ATTACK_TARGET, REGISTERED)` 再取 memory，避免无该 memory 的 `Enemy` 触发 `Unregistered memory fetched`；
+- 实测：`IDLE -> ALERT -> COMBAT -> IDLE`（铁剑击杀僵尸约 88 tick）；`ALERT -> FLEE_START -> FLEE_RETREAT -> EXIT_FLEE -> IDLE`（400 tick）；未见异常；
+- 3b-3 已知缺口：不做武器搜索/装备/归还，战斗结束后主手武器会被 `DELIVERING` 当货物；`FLEE_PLAY_DEAD` 仍占位；没有客户端战斗动画；`COMBAT_LEAVE/REENTER` 与 `FLEE_MIN_TICKS` 已在常量里但尚未使用。
 
 ### 3b 战斗任务
 
-- `FIND_WEAPON/GO_TO_WEAPON/TAKE_WEAPON/FIND_TARGET/APPROACH/ATTACK/RETURN_WEAPON`；
-- 先只走位/挥手，不结算伤害；
+- `FIND_WEAPON/GO_TO_WEAPON/TAKE_WEAPON/FIND_TARGET/APPROACH/ATTACK/RETURN_WEAPON`（3b-3 只做最小 `COMBAT`，完整武器链路待 3b-4）；
+- 先只走位/挥手，不结算伤害（3b-3 已 `doHurtTarget` 结算）；
 - `CourageCollector` 接 `ThreatScanner` + 环境/友军采集；`DefaultCourageCalculator` 接完整 A/B/C；
 - 接击杀成长：`LivingDeathEvent` + `killGrowth` 倍率，不存 `killCount`；击杀事件只 invalidate，不扫描；主目标丢失由 `PRIMARY_LOST` 触发一次重算。
 

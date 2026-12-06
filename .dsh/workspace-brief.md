@@ -26,7 +26,7 @@ src/main/java/dev/bettercoppergolemsorting/
 ├─ courage/                        3b 勇气数据/attachment/A/B/C 计算/威胁/环境/服务
 ├─ event/                          CourageEvents（铜傀儡出生初始化）
 ├─ mixin/                          服务端 AI/搬运 + 客户端模型补丁
-├─ state/                          3a 状态机 + 3b-2 ALERT（IDLE/SORTING/PICKUP/DELIVERING/ALERT）
+├─ state/                          3a 状态机 + 3b-2 ALERT + 3b-3 COMBAT/FLEE（IDLE/SORTING/PICKUP/DELIVERING/ALERT/COMBAT/FLEE_*）
 ├─ rule/                           数据包规则解析、校验、自动创造栏规则
 └─ sort/                           目标搜索、策略解析、放置、回送、地面拾取
 src/main/resources/
@@ -52,7 +52,12 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 | `mixin/TransportItemsMixin.java` | 替换目标选择、容器合法性、放下判定、放置实现 | `getTransportTarget`、`isWantedBlock`、`matchesLeavingItemsRequirement`、`putDownItem` |
 | `mixin/CopperGolemModelMixin.java` | 客户端：副手工具的单手托举姿态 | `setupAnim`、`poseHeldItemArmsIfStill` |
 | `mixin/CopperGolemAiMixin.java` | 把 IDLE 的 transport/pickup 换成状态机行为 | `getActivities` |
-| `state/GolemStateBehavior.java` | 3a/3b-2 状态机唯一 Brain 行为；手动 tick transport/pickup；外层 ALERT 扫描 | `GolemStateMachine`、`tryStartSorting`、`tryStartPickup`、`AlertWatcher` |
+| `state/GolemStateBehavior.java` | 3a/3b-2/3b-3 状态机唯一 Brain 行为；手动 tick transport/pickup；外层 ALERT 扫描 | `GolemStateMachine`、`tryStartSorting`、`tryStartPickup`、`AlertWatcher` |
+| `state/combat/CombatState.java` | 3b-3 战斗：锁目标、近战 `doHurtTarget`、20t 挥动冷却 | `onEnter`、`tick` |
+| `state/flee/FleeStartState.java` | 进入逃跑扣 0.04 勇气并转 RETREAT | `onEnter` |
+| `state/flee/FleeRetreatState.java` | 远离 12 格，400t 或目标失效退出 | `onEnter`、`tick` |
+| `state/flee/ExitFleeState.java` | 清导航/目标回 IDLE | `onEnter` |
+| `mixin/CopperGolemAttributesMixin.java` | 给铜傀儡补 `ATTACK_DAMAGE=1.0`，避免 `doHurtTarget` 崩溃 | `createAttributes` |
 | `state/alert/AlertWatcher.java` | 32 格/200t 外层、20 格/20t 内层，只认可达 Enemy | `tickOuter`、`findInner` |
 | `state/alert/AlertPathProbe.java` | 直接 PathFinder 探测，不写敌人导航 | `canReach` |
 | `state/alert/AlertState.java` | ALERT 停工作、每 20t 复查、回 returnState | `onEnter`、`tick` |
@@ -70,6 +75,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 
 ## 功能清单
 - 3b-1/3b-2：每个铜傀儡持久 `baseCourage`（出生高斯，范围 -1..1），`/bcgs courage [set|add]` 可查/改；A 自身、B 目标为铜傀儡的敌人、C 环境/友军；ALERT 只认能寻路到铜傀儡的 `Enemy`。
+- 3b-3：ALERT 后按 `combatCourage` 进 `COMBAT`（近战 `doHurtTarget`、20t 冷却）或 `FLEE_START -> FLEE_RETREAT -> EXIT_FLEE`；不做武器搜索/装备/归还，`FLEE_PLAY_DEAD` 占位。
 - 按数据包规则把物品分拣到指定容器，避免污染别的策略箱。
 - 空箱/混装箱视为未分类，先到先得；`protect_strategy_containers` 可只填已分类箱。
 - 自动把模组创造栏变成低优先级规则（`auto_modded_tabs`）。
@@ -106,6 +112,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 第1档已用副手铁镐做过静态截图验收（`mc_acceptance.png`）；第2档已实机右键验收（1s 正弦，不再鬼畜），实现见 `docs/design/one-hand-tool.md` 顶部说明。
 - 3b-1 已实机验证 `/bcgs courage`（base=-0.158/A=0.091）、`set 0.5`、保存退出重进后 `base=0.500/A=0.635/stage=brave` 仍持久。
 - 3b-2 已实机验证：夜晚 C=-0.060、`combat=0.695`；僵尸可寻路时 `IDLE -> ALERT`，威胁离开后 `ALERT -> returnState`；无 `Unregistered memory`/Exception。
+- 3b-3 已实机验证：铁剑 `ALERT -> COMBAT -> IDLE`（约 88 tick 击杀僵尸）；`ALERT -> FLEE_START -> FLEE_RETREAT -> EXIT_FLEE -> IDLE`（400 tick）；补 `ATTACK_DAMAGE` 属性与 `checkMemory` 后无 `Unregistered memory`/属性崩溃。
 
 ## 指纹
 `bfe8e58`（功能分支 `26.3-feature-state-machine`；3a 状态机 + 3b-1 勇气基础 + 3b-2 威胁/环境/ALERT；分支起点 `45498e8`，主线 `26.3-main@ab14777`）

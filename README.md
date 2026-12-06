@@ -334,26 +334,34 @@ Phase 2（`fallback: return_to_source`）：
 每 140 tick 重试一次。这是「混合内容整箱跳过」的必然结果，不是 bug。
 多放几个空箱，或者把那类物品的单条规则改成 `return_to_source`，就能收场。
 
-## 3a 状态机骨架（开发中）
+## 3a 状态机骨架（已实现）
 
 - 分支 `26.3-feature-state-machine` 从 `26.3-main` 拉出；新增 `state/` 包，把 transport 与地面拾取从 IDLE 行为列表移到 `GolemStateBehavior` 手动驱动。
-- 状态：`IDLE`、`SORTING`、`PICKUP`、`DELIVERING`、`ALERT`（3a 空壳）；`COMBAT`/`FLEE_*` 只占位，不参与 3a。
+- 状态：`IDLE`、`SORTING`、`PICKUP`、`DELIVERING`；`ALERT`/`COMBAT`/`FLEE_*` 由后续阶段接入（3a 时为空壳/占位）。
 - `IDLE` 在 priority 0；`SORTING` 优先于 `PICKUP`；`SORTING`/`PICKUP` 分别 600/200 tick 超时，失败/超时会设 140 tick `TRANSPORT_ITEMS_COOLDOWN_TICKS`，避免永久卡死。
 - `PICKUP` 捡到物品、`SORTING` 停止时主手仍有物品，都会进入 `DELIVERING`；`DELIVERING` 只在主手为空时回 `IDLE`，600 tick 仍找不到容器就丢下物品，并记录 thrower 避免自己立刻捡回。
 - `SortingConfig.debug_logging` 打开时输出状态迁移日志；完整设计见 [combat-state.md](docs/design/combat-state.md)。
 
-## 3b-1 勇气基础（开发中）
+## 3b-1 勇气基础（已实现）
 
 - 新增 `courage/` 包与 NeoForge attachment；每个铜傀儡独立保存 `baseCourage`、`killGrowth`、`threatSensitivity`。
 - 出生 `baseCourage = clamp(N(0, 0.2²), -0.5, 0.5)`；自身 `A` 已按血量 + 当前攻击力计算。
 - `/bcgs courage` 查看最近 16 格铜傀儡的 `base/A/B/C/combat/stage/hp/dmg`；`set <v>`/`add <v>` 直接改持久 `baseCourage`（范围 -1..1）。
 
-## 3b-2 威胁/环境与 ALERT（开发中）
+## 3b-2 威胁/环境与 ALERT（已实现）
 
 - `B` 由 `ThreatScanner` 采集：主目标优先 `alertCandidate`，否则 Brain `ATTACK_TARGET`/`getTarget`；其他敌人只收目标为铜傀儡的 `Enemy`，最多 8 个。
 - `C` 由 `EnvironmentCourage` 计算：维度/生物群系、天气、时间、16 格内友军；友军只加环境项，不进 `A`。
 - `AlertWatcher`：外层 32 格/200 tick（候选仍须在 20 格内）、内层 20 格/20 tick，只对能寻路到铜傀儡的 `Enemy` 报警；被 `Enemy` 攻击立即报警，玩家攻击不算。`ALERT` 期间停分拣/拾取，威胁消失回 `returnState`。
-- 设计见 [combat-state.md](docs/design/combat-state.md) §3.1/§5/§7；3b-2 不接战斗/逃跑，`COMBAT`/`FLEE_*` 仍是占位。
+- 设计见 [combat-state.md](docs/design/combat-state.md) §3.1/§5/§7；3b-2 本身不接战斗/逃跑。
+
+## 3b-3 最小战斗/逃跑（已实现）
+
+- `ALERT` 找到 candidate 后按 `combatCourage` 分支：`>= -0.55` 进 `COMBAT`，否则 `FLEE_START`。
+- `COMBAT` 锁 `combatTarget`，近战距离 + 视线内每 20 tick `doHurtTarget`，目标失效回 `IDLE`。
+- `FLEE_START` 扣 0.04 勇气后转 `FLEE_RETREAT`；远离 12 格，400 tick 或目标失效 -> `EXIT_FLEE` -> `IDLE`。`FLEE_PLAY_DEAD` 仍占位。
+- 补 `CopperGolemAttributesMixin` 给铜傀儡 `ATTACK_DAMAGE=1.0`（原版没有该属性，`doHurtTarget` 会崩）；`ThreatScanner` 取 `ATTACK_TARGET` 前先 `checkMemory`。
+- 3b-3 不做武器搜索/装备/归还，战斗结束后主手武器会被 `DELIVERING` 当货物；客户端战斗动画待后续。
 
 ## 开发与发布分支
 

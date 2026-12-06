@@ -25,5 +25,12 @@ public final class CourageTuning {
     public static final float KILL_GROWTH_PER_KILL = 0.08F;
     public static final float FLEE_COURAGE_PENALTY = 0.04F;
 
+    public static final float COMBAT_ENTER = -0.55F;
+    public static final float COMBAT_LEAVE = -0.70F;
+    public static final float COMBAT_REENTER = -0.45F;
+    public static final int COMBAT_MIN_ENGAGE_TICKS = 60;
+    public static final int FLEE_MIN_TICKS = 100;
+    public static final int FLEE_MAX_TICKS = 400;
+
     private CourageTuning() {}
 }
