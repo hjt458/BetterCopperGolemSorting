@@ -1,9 +1,11 @@
 package dev.bettercoppergolemsorting.mixin;
 
+import dev.bettercoppergolemsorting.client.ToolUseRenderState;
 import net.minecraft.client.animation.KeyframeAnimation;
 import net.minecraft.client.model.animal.golem.CopperGolemModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.state.CopperGolemRenderState;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.animal.golem.CopperGolemState;
 import org.spongepowered.asm.mixin.Final;
@@ -81,9 +83,20 @@ public abstract class CopperGolemModelMixin {
      */
     @Inject(method = "setupAnim", at = @At("TAIL"))
     private void bettercoppergolemsorting$afterSetupAnim(CopperGolemRenderState state, CallbackInfo ci) {
-        if (this.bettercoppergolemsorting$offhandToolPose) {
-            this.bettercoppergolemsorting$poseOffhandToolArm(state);
+        if (!this.bettercoppergolemsorting$offhandToolPose) {
+            return;
         }
+
+        ToolUseRenderState toolUse = (ToolUseRenderState) state;
+        this.bettercoppergolemsorting$poseOffhandToolArm(state);
+        float progress = toolUse.bettercoppergolemsorting$getToolUseProgress();
+        if (progress <= 0.0F) {
+            return;
+        }
+
+        boolean mainArmRight = state.mainArm == HumanoidArm.RIGHT;
+        ModelPart offhandArm = mainArmRight ? this.leftArm : this.rightArm;
+        offhandArm.xRot = -0.95F - Mth.sin(progress * Mth.PI) * 0.35F;
     }
 
     @Unique

@@ -33,3 +33,4 @@
 | 日期 | 文件 | 摘要 |
 | --- | --- | --- |
 | 2026-12-06 | `mixin/CopperGolemModelMixin.java`、`bettercoppergolemsorting.mixins.json` | 第1档：副手工具单手托举姿态（纯客户端，分支 `26.3-feature-one-hand-tool`） |
+| 2026-12-06 | `docs/design/one-hand-tool.md`、`event/ToolUseEvents.java`、`network/ToolUsePayload.java`、`client/ToolUseClient.java`、`mixin/CopperGolemRendererMixin.java`、`mixin/CopperGolemRenderStateMixin.java` | 第2档：事件+payload 触发，客户端 1s 正弦单手使用动画；已实机验收 |

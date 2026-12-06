@@ -30,6 +30,7 @@ src/main/resources/
 ├─ bettercoppergolemsorting.mixins.json
 └─ data/.../rules/creative_tabs.json
 src/main/templates/META-INF/neoforge.mods.toml
+docs/design/one-hand-tool.md      第2档整体方案（已实现）
 ```
 
 ## 核心模块
@@ -44,6 +45,7 @@ src/main/templates/META-INF/neoforge.mods.toml
 | `rule/RuleLoader.java` / `RuleParser.java` | 数据包规则加载与校验 | `RuleLoader`、`RuleParser` |
 | `sort/PickupGroundItems.java` | 冷却期捡地面掉落物 | `PickupGroundItems` |
 | `SortingConfig.java` | 全局开关、未匹配策略、地面拾取参数 | `enabled`、`unmatched`、`pickupGroundItems` |
+| `docs/design/one-hand-tool.md` | 第2档“单手使用动画”的方案与最终实现说明：事件+payload 触发、1s 正弦动画、测试、回滚 | 顶部最终实现说明、5.2 触发、5.4 动画 |
 
 ## 功能清单
 - 按数据包规则把物品分拣到指定容器，避免污染别的策略箱。
@@ -78,7 +80,7 @@ src/main/templates/META-INF/neoforge.mods.toml
 
 ## 未确认
 - 没有自动化测试；客户端动画只能进游戏目视验收。
-- `runClient` 已启动并确认 `CopperGolemModelMixin` 注入；单手姿态的视觉效果尚未截图验收。
+- 第1档已用副手铁镐做过静态截图验收（`mc_acceptance.png`）；第2档已实机右键验收（1s 正弦，不再鬼畜），实现见 `docs/design/one-hand-tool.md` 顶部说明。
 
 ## 指纹
 `83f1099`（功能分支 `26.3-feature-one-hand-tool`；分支起点 `45498e8`）

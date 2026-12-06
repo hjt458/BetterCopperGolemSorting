@@ -8,7 +8,10 @@
     "TransportItemsMixin"
   ],
   "client": [
-    "CopperGolemModelMixin"
+    "CopperGolemModelMixin",
+    "CopperGolemRendererMixin",
+    "CopperGolemRenderStateMixin",
+    "ItemInHandLayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
