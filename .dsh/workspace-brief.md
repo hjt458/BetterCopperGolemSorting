@@ -78,7 +78,7 @@ src/main/templates/META-INF/neoforge.mods.toml
 
 ## 未确认
 - 没有自动化测试；客户端动画只能进游戏目视验收。
-- `runClient` 是否能在本机沙箱直接启动未验证。
+- `runClient` 已启动并确认 `CopperGolemModelMixin` 注入；单手姿态的视觉效果尚未截图验收。
 
 ## 指纹
-`45498e8`（git HEAD；改代码后刷新）
+`83f1099`（功能分支 `26.3-feature-one-hand-tool`；分支起点 `45498e8`）
