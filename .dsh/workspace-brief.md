@@ -115,4 +115,4 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-3 已实机验证：铁剑 `ALERT -> COMBAT -> IDLE`（约 88 tick 击杀僵尸）；`ALERT -> FLEE_START -> FLEE_RETREAT -> EXIT_FLEE -> IDLE`（400 tick）；补 `ATTACK_DAMAGE` 属性与 `checkMemory` 后无 `Unregistered memory`/属性崩溃。
 
 ## 指纹
-`68035c4`（功能分支 `26.3-feature-state-machine`；3a 状态机 + 3b-1 勇气基础 + 3b-2 威胁/环境/ALERT + 3b-3 最小战斗/逃跑；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
+`f1f4072`（功能分支 `26.3-feature-state-machine`；3a 状态机 + 3b-1 勇气基础 + 3b-2 威胁/环境/ALERT + 3b-3 最小战斗/逃跑 + 无容器日志限流；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
