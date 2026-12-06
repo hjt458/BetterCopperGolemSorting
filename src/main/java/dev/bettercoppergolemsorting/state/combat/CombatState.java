@@ -8,6 +8,8 @@ import dev.bettercoppergolemsorting.state.GolemStateHandler;
 import dev.bettercoppergolemsorting.state.GolemStateMachine;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -19,6 +21,7 @@ import net.minecraft.world.item.component.SwingAnimation;
 public final class CombatState implements GolemStateHandler {
     private static final int ATTACK_INTERVAL_TICKS = 20;
     private static final double APPROACH_DISTANCE_SQR = 9.0;
+    private static final int STRENGTH_TICKS = 20 * 20;
 
     @Override
     public void onEnter(GolemStateMachine machine, ServerLevel level, CopperGolem golem, long gameTime) {
@@ -31,6 +34,7 @@ public final class CombatState implements GolemStateHandler {
             machine.transitionTo(GolemState.IDLE, level, golem, gameTime);
             return;
         }
+        golem.addEffect(new MobEffectInstance(MobEffects.STRENGTH, STRENGTH_TICKS, 1));
         machine.setCombatTarget(target);
         machine.setNextAttackTick(gameTime);
     }

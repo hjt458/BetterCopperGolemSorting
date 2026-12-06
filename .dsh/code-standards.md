@@ -38,5 +38,5 @@
 | 2026-12-06 | `state/`、`mixin/CopperGolemAiMixin.java`、`mixin/TransportItemsBetweenContainersAccessor.java`、`sort/PickupGroundItems.java`、`docs/design/combat-state.md` | 3a：状态机骨架，SORTING/PICKUP/DELIVERING 接管 IDLE 的搬运/拾取；600t 无容器丢物品；分支 `26.3-feature-state-machine` |
 | 2026-12-06 | `courage/`、`event/CourageEvents.java`、`command/SortingCommand.java`、`BetterCopperGolemSorting.java` | 3b-1：勇气数据/attachment/自身 A 计算/调试命令；B/C 待接 |
 | 2026-12-06 | `courage/ThreatScanner.java`、`courage/EnvironmentCourage.java`、`courage/CourageCollector.java`、`state/alert/`、`GolemStateBehavior.java`、`combat-state.md` | 3b-2：B 威胁/目标过滤、C 环境/友军、A/B/C 聚合、ALERT 外层/内层扫描；不接战斗 |
-| 2026-12-06 | `state/combat/`、`state/flee/`、`mixin/CopperGolemAttributesMixin.java`、`courage/ThreatScanner.java`、`GolemStateMachine.java`、`AlertState.java`、`combat-state.md` | 3b-3：最小 COMBAT/FLEE，补 ATTACK_DAMAGE 属性与 ATTACK_TARGET 注册检查 |
+| 2026-12-06 | `state/combat/`、`state/flee/`、`mixin/CopperGolemAttributesMixin.java`、`courage/ThreatScanner.java`、`GolemStateMachine.java`、`AlertState.java`、`combat-state.md` | 3b-3：最小 COMBAT/FLEE，补 ATTACK_DAMAGE 属性与 ATTACK_TARGET 注册检查；进入战斗力量 II 20s、进入逃跑迅捷 II 10s |
 | 2026-12-06 | `sort/TargetFinder.java` | 修复“无可用容器”调试日志每 tick 刷屏，改为每傀儡每 200 tick 最多一条 |

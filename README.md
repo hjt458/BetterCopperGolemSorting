@@ -358,8 +358,8 @@ Phase 2（`fallback: return_to_source`）：
 ## 3b-3 最小战斗/逃跑（已实现）
 
 - `ALERT` 找到 candidate 后按 `combatCourage` 分支：`>= -0.55` 进 `COMBAT`，否则 `FLEE_START`。
-- `COMBAT` 锁 `combatTarget`，近战距离 + 视线内每 20 tick `doHurtTarget`，目标失效回 `IDLE`。
-- `FLEE_START` 扣 0.04 勇气后转 `FLEE_RETREAT`；远离 12 格，400 tick 或目标失效 -> `EXIT_FLEE` -> `IDLE`。`FLEE_PLAY_DEAD` 仍占位。
+- `COMBAT` 锁 `combatTarget`，近战距离 + 视线内每 20 tick `doHurtTarget`，目标失效回 `IDLE`；进入时获得 **力量 II 20 秒**。
+- `FLEE_START` 扣 0.04 勇气并获得 **迅捷 II 10 秒**，随后转 `FLEE_RETREAT`；远离 12 格，400 tick 或目标失效 -> `EXIT_FLEE` -> `IDLE`。`FLEE_PLAY_DEAD` 仍占位。
 - 补 `CopperGolemAttributesMixin` 给铜傀儡 `ATTACK_DAMAGE=1.0`（原版没有该属性，`doHurtTarget` 会崩）；`ThreatScanner` 取 `ATTACK_TARGET` 前先 `checkMemory`。
 - 3b-3 不做武器搜索/装备/归还，战斗结束后主手武器会被 `DELIVERING` 当货物；客户端战斗动画待后续。
 

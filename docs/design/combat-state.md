@@ -915,8 +915,8 @@ combat/
 
 - `CourageTuning`：`COMBAT_ENTER=-0.55`、`COMBAT_LEAVE=-0.70`、`COMBAT_REENTER=-0.45`、`COMBAT_MIN_ENGAGE_TICKS=60`、`FLEE_MIN_TICKS=100`、`FLEE_MAX_TICKS=400`；
 - `AlertState` 有 candidate 时计算勇气：`combat >= COMBAT_ENTER` -> `COMBAT`，否则 `FLEE_START`；
-- `CombatState`：锁 `combatTarget`，追到 3 格内且有视线时每 20 tick `doHurtTarget` + 主手挥动；目标死亡/移除/换维度后重新取 `ThreatScanner` primary，无目标回 `IDLE`；3b-3 不做正式 `FIND/GO/TAKE/RETURN_WEAPON`，主手有什么用什么；
-- `FleeStartState`：扣 `FLEE_COURAGE_PENALTY=0.04`，停工作后立即转 `FLEE_RETREAT`；
+- `CombatState`：锁 `combatTarget`，追到 3 格内且有视线时每 20 tick `doHurtTarget` + 主手挥动；目标死亡/移除/换维度后重新取 `ThreatScanner` primary，无目标回 `IDLE`；进入时给 `MobEffects.STRENGTH` II 400 tick（20 秒）；3b-3 不做正式 `FIND/GO/TAKE/RETURN_WEAPON`，主手有什么用什么；
+- `FleeStartState`：扣 `FLEE_COURAGE_PENALTY=0.04`，给 `MobEffects.SPEED` II 200 tick（10 秒），停工作后立即转 `FLEE_RETREAT`；
 - `FleeRetreatState`：远离 primary 12 格，最多 400 tick 或目标失效 -> `EXIT_FLEE`；
 - `ExitFleeState`：停导航、清 target，回 `IDLE`；
 - `CopperGolemAttributesMixin`：原版铜傀儡没有 `ATTACK_DAMAGE`，给 `createAttributes()` 补 base 1.0，否则 `Mob.doHurtTarget` 会抛 `Can't find attribute minecraft:attack_damage`；
