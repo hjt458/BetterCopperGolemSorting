@@ -345,9 +345,15 @@ Phase 2（`fallback: return_to_source`）：
 ## 3b-1 勇气基础（开发中）
 
 - 新增 `courage/` 包与 NeoForge attachment；每个铜傀儡独立保存 `baseCourage`、`killGrowth`、`threatSensitivity`。
-- 出生 `baseCourage = clamp(N(0, 0.2²), -0.5, 0.5)`；目前只计算自身 `A`（血量 + 空手/当前攻击力），`B` 威胁与 `C` 环境/友军暂为 0，待 3b-2。
+- 出生 `baseCourage = clamp(N(0, 0.2²), -0.5, 0.5)`；自身 `A` 已按血量 + 当前攻击力计算。
 - `/bcgs courage` 查看最近 16 格铜傀儡的 `base/A/B/C/combat/stage/hp/dmg`；`set <v>`/`add <v>` 直接改持久 `baseCourage`（范围 -1..1）。
-- 设计见 [combat-state.md](docs/design/combat-state.md) §5；当前未接 ALERT/战斗。
+
+## 3b-2 威胁/环境与 ALERT（开发中）
+
+- `B` 由 `ThreatScanner` 采集：主目标优先 `alertCandidate`，否则 Brain `ATTACK_TARGET`/`getTarget`；其他敌人只收目标为铜傀儡的 `Enemy`，最多 8 个。
+- `C` 由 `EnvironmentCourage` 计算：维度/生物群系、天气、时间、16 格内友军；友军只加环境项，不进 `A`。
+- `AlertWatcher`：外层 32 格/200 tick、内层 20 格/20 tick，只对能寻路到铜傀儡的 `Enemy` 报警；`ALERT` 期间停分拣/拾取，威胁消失回 `returnState`。
+- 设计见 [combat-state.md](docs/design/combat-state.md) §3.1/§5/§7；3b-2 不接战斗/逃跑，`COMBAT`/`FLEE_*` 仍是占位。
 
 ## 开发与发布分支
 

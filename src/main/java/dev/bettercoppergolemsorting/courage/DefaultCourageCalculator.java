@@ -1,34 +1,54 @@
 package dev.bettercoppergolemsorting.courage;
 
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.golem.CopperGolem;
+import net.minecraft.world.entity.LivingEntity;
 
-/**
- * 3b-1 self term. Threat (B) and environment (C) are deliberately left at zero until the
- * {@code ThreatScanner} and environment collector land; keeping them in the result now makes the
- * debug output stable while those pieces are added.
- */
+/** A = self, B = reachable threats, C = environment/allies; only combatCourage is authoritative. */
 public final class DefaultCourageCalculator implements CourageCalculator {
     @Override
-    public CourageResult calculate(CopperGolem golem, CourageData data, long gameTime) {
-        float healthRatio = golem.getMaxHealth() <= 0.0F ? 0.0F : golem.getHealth() / golem.getMaxHealth();
-        healthRatio = Math.max(0.0F, Math.min(1.0F, healthRatio));
-
-        var attackAttribute = golem.getAttribute(Attributes.ATTACK_DAMAGE);
-        float attackDamage = attackAttribute == null ? 1.0F : (float) attackAttribute.getValue();
-        float damageTerm = (float) Math.tanh((attackDamage - CourageTuning.BASE_DAMAGE) / CourageTuning.DAMAGE_SCALE)
+    public CourageResult calculate(CourageInputs inputs, long gameTime) {
+        float health = inputs.healthRatio();
+        float damage = inputs.attackDamage();
+        float damageTerm = (float) Math.tanh((damage - CourageTuning.BASE_DAMAGE) / CourageTuning.DAMAGE_SCALE)
                 * CourageTuning.DAMAGE_WEIGHT;
-
-        float rawSelf = data.baseCourage()
-                + (2.0F * healthRatio - 1.0F) * CourageTuning.HEALTH_WEIGHT
-                - (1.0F - healthRatio) * (1.0F - healthRatio) * CourageTuning.LOW_HEALTH_PENALTY
+        float rawSelf = inputs.data().baseCourage()
+                + (2.0F * health - 1.0F) * CourageTuning.HEALTH_WEIGHT
+                - (1.0F - health) * (1.0F - health) * CourageTuning.LOW_HEALTH_PENALTY
                 + damageTerm;
-
         float self = (float) Math.tanh(rawSelf);
-        // TODO 3b-2: replace these zeroes with ThreatScanner's F(B) and the environment/ally C.
-        float threat = 0.0F;
-        float environment = 0.0F;
+
+        float rawThreat = 0.0F;
+        EnemyThreat primary = inputs.threats().primary();
+        if (primary != null) {
+            float finishFactor = finishFactor(primary.entity(), damage);
+            rawThreat += threatValue(primary, inputs.data().threatSensitivity())
+                    * (1.0F - CourageTuning.FINISH_RELIEF * finishFactor);
+        }
+        for (EnemyThreat secondary : inputs.threats().secondary()) {
+            float proximity = 1.0F - 0.5F * (float) (secondary.distance() / ThreatScanner.SCAN_RADIUS);
+            rawThreat += CourageTuning.SECONDARY_WEIGHT
+                    * Math.max(0.0F, proximity)
+                    * threatValue(secondary, inputs.data().threatSensitivity());
+        }
+        float threat = (float) Math.tanh(rawThreat);
+        float environment = inputs.environment();
         float combat = CourageData.clamp(self - threat + environment);
         return new CourageResult(self, threat, environment, combat, CourageStage.from(combat), gameTime);
+    }
+
+    private static float threatValue(EnemyThreat enemy, float sensitivity) {
+        float damage = (float) Math.tanh(enemy.attackDamage() / CourageTuning.DAMAGE_THREAT_SCALE)
+                * CourageTuning.DAMAGE_THREAT_WEIGHT;
+        damage += enemy.canReachMe() ? CourageTuning.CAN_REACH_PENALTY : 0.0F;
+        damage += enemy.canHitNow() ? CourageTuning.CAN_HIT_PENALTY : 0.0F;
+        return (float) Math.tanh(damage * sensitivity);
+    }
+
+    private static float finishFactor(LivingEntity enemy, float attackDamage) {
+        if (attackDamage <= 0.0F) {
+            return 0.0F;
+        }
+        float finishHealth = attackDamage * CourageTuning.FINISH_HITS;
+        float factor = 1.0F - enemy.getHealth() / finishHealth;
+        return Math.max(0.0F, Math.min(1.0F, factor));
     }
 }

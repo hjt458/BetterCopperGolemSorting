@@ -19,6 +19,7 @@ public final class GolemStateMachine {
     private final GolemStateHost host;
     private final Map<GolemState, GolemStateHandler> handlers = new EnumMap<>(GolemState.class);
     private GolemState state = GolemState.IDLE;
+    private GolemState previousState = GolemState.IDLE;
     private long stateEnteredAt;
     private long carryingSince = -1L;
     private boolean running;
@@ -73,6 +74,7 @@ public final class GolemStateMachine {
         }
         GolemState previous = state;
         handler(state).onExit(this, level, golem, gameTime);
+        previousState = previous;
         state = next;
         stateEnteredAt = gameTime;
         if (dev.bettercoppergolemsorting.SortingConfig.debug()) {
@@ -88,6 +90,10 @@ public final class GolemStateMachine {
 
     public GolemState state() {
         return state;
+    }
+
+    public GolemState previousState() {
+        return previousState;
     }
 
     public long ticksInState(long gameTime) {

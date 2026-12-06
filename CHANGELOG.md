@@ -5,6 +5,7 @@
 ### Added
 - 3a 状态机骨架：新增 `state/` 包与 `GolemStateBehavior`，把 transport 与地面拾取从 IDLE 行为列表移入手动状态机；`IDLE`/`SORTING`/`PICKUP`/`DELIVERING`/`ALERT` 可用，`COMBAT`/`FLEE_*` 仅占位。`SORTING`/`PICKUP` 分别 600/200 tick 超时，失败/超时设 140 tick transport 冷却；手里有物品时进入 `DELIVERING`，600 tick 仍找不到容器则丢下物品回 `IDLE`，并给丢出的物品设置 thrower，避免自己立刻捡回。3a 不做战斗、勇气与客户端状态同步。
 - 3b-1 勇气基础：新增 `courage/` 包（`CourageData`/`CourageStage`/`CourageTuning`/`CourageResult`/`CourageCalculator`/`DefaultCourageCalculator`/`CourageAttachment`/`CourageService`）与 `event/CourageEvents`。每个铜傀儡用 NeoForge attachment 保存 `baseCourage/killGrowth/threatSensitivity`，出生按 `N(0,0.2²)` clamp 到 `[-0.5,0.5]`；`A` 只算自身血量/空手伤害，`B`/`C` 暂为 0。新增 `/bcgs courage`、`/bcgs courage set <v>`、`/bcgs courage add <v>` 调试命令（最近 16 格铜傀儡；输出 base/A/B/C/combat/stage/hp/dmg）。铜傀儡没有 `ATTACK_DAMAGE` 属性时按 1.0 处理。
+- 3b-2 威胁/环境与 ALERT：新增 `ThreatScanner`/`ThreatSnapshot`/`EnemyThreat`/`EnvironmentCourage`/`CourageCollector`/`CourageInputs`/`AlertPathProbe`/`AlertWatcher`。`B` 只统计目标为铜傀儡的敌人，主目标优先 `alertCandidate`；`C` 计维度/群系、天气、时间、16 格内友军；`ALERT` 由 32 格/200 tick 外层与 20 格/20 tick 内层扫描触发，只认能寻路到铜傀儡的 `Enemy`，威胁消失回 `returnState`。3b-2 不接战斗/逃跑，`COMBAT`/`FLEE_*` 仍是占位。
 - 第2档“单手使用动画”：空手右键副手带工具的铜傀儡，服务端发 `tool_use` payload，客户端播放 1.0 秒副手平滑正弦挥动并回到托举姿态；20 tick 冷却，不造成伤害/挖掘/耐久消耗。动画按实体 `tickCount` 连续计算，不使用关键帧/`AnimationState`，避免首尾跳变和鬼畜。
 - 副手工具朝向可在 `ItemInHandLayerMixin` 的 `TOOL_ROT_X/Y/Z` 调整，当前默认 `0°/0°/90°`；只影响“主手空、副手工具、IDLE”的铜傀儡，不影响主手货物和其他生物。
 

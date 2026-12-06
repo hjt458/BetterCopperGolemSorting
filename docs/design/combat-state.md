@@ -892,7 +892,7 @@ combat/
 ### 3a 骨架
 
 - `GolemState`、`GolemStateMachine`、`GolemStateHandler`、`GolemStateHost`、`GolemContext`（后续）`StateCondition`/`Transition`；
-- `GolemState` 定义 `IDLE/SORTING/PICKUP/DELIVERING/ALERT/COMBAT/FLEE_START/FLEE_RETREAT/FLEE_PLAY_DEAD/EXIT_FLEE`；3a 只接 `IDLE/SORTING/PICKUP/DELIVERING`，`ALERT` 为占位，战斗/逃跑状态占位；
+- `GolemState` 定义 `IDLE/SORTING/PICKUP/DELIVERING/ALERT/COMBAT/FLEE_START/FLEE_RETREAT/FLEE_PLAY_DEAD/EXIT_FLEE`；3a 只接 `IDLE/SORTING/PICKUP/DELIVERING`，`ALERT` 由 3b-2 接入，战斗/逃跑状态占位；
 - `SORTING`/`PICKUP` 由 `GolemStateBehavior` 手动 tick 原版 transport 与 `PickupGroundItems`；`DELIVERING` 处理“手里有物品但还没进容器”的收尾，600 tick 仍无容器则丢下物品回 `IDLE`；
 - 3a 不做勇气、武器搜索、攻击、逃跑、击杀加成、客户端同步；这些从 3b 开始；
 - 调试命令可后补。
@@ -902,7 +902,14 @@ combat/
 - `courage/CourageData`（codec/attachment）、`CourageStage`、`CourageTuning`、`CourageResult`、`CourageCalculator`、`DefaultCourageCalculator`、`CourageAttachment`、`CourageService`、`event/CourageEvents`；
 - 出生 `baseCourage = clamp(N(0,0.2²),-0.5,0.5)`；每个铜傀儡独立保存；`/bcgs courage [set|add]` 调试；
 - 当前只算 `A`（自身血量/当前攻击力），`B`/`C` 暂为 0；铜傀儡没有 `ATTACK_DAMAGE` 属性时按 1.0；
-- 未接 `ThreatScanner`/`ALERT`/战斗，3b-2 再接。
+- 3b-2 已接 `ThreatScanner`/`AlertWatcher`，`B`/`C` 已进入 `CourageCollector`；未接战斗。
+
+### 3b-2 威胁/环境与 ALERT（已实现）
+
+- `ThreatScanner`（半径 20，secondary 最多 8）、`ThreatSnapshot`/`EnemyThreat`、`EnvironmentCourage`、`CourageCollector`/`CourageInputs`；
+- `AlertPathProbe` 直接 `PathFinder` 探测，不写敌人导航；`AlertWatcher` 外层 32 格/200 tick、内层 20 格/20 tick，只认可达 `Enemy`；
+- `AlertState` 进入停分拣/拾取，记 `returnState`，每 20 tick 内层复查，威胁消失回 `returnState`；
+- `COMBAT`/`FLEE_*` 仍占位，3b-2 不做战斗/逃跑。
 
 ### 3b 战斗任务
 

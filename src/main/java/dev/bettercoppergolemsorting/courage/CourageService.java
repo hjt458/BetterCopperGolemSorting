@@ -1,8 +1,11 @@
 package dev.bettercoppergolemsorting.courage;
 
 import java.util.function.UnaryOperator;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
+import org.jetbrains.annotations.Nullable;
 
 /** The only public entry point for reading or changing a copper golem's courage. */
 public final class CourageService {
@@ -37,7 +40,15 @@ public final class CourageService {
     }
 
     public static CourageResult result(CopperGolem golem) {
+        return result(golem, null);
+    }
+
+    public static CourageResult result(CopperGolem golem, @Nullable LivingEntity alertCandidate) {
         long gameTime = golem.level().getGameTime();
-        return CALCULATOR.calculate(golem, get(golem), gameTime);
+        if (!(golem.level() instanceof ServerLevel level)) {
+            return new CourageResult(0.0F, 0.0F, 0.0F, 0.0F, CourageStage.STEADY, gameTime);
+        }
+        CourageInputs inputs = CourageCollector.collect(level, golem, alertCandidate);
+        return CALCULATOR.calculate(inputs, gameTime);
     }
 }

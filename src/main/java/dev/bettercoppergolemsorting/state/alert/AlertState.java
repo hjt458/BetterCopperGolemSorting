@@ -1,22 +1,43 @@
 package dev.bettercoppergolemsorting.state.alert;
 
+import dev.bettercoppergolemsorting.state.GolemState;
 import dev.bettercoppergolemsorting.state.GolemStateHandler;
 import dev.bettercoppergolemsorting.state.GolemStateMachine;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * 3a alert shell: entering it stops sorting/pickup, but detection and the branch to combat/flee are
- * 3b work. No 3a code transitions into this state.
+ * 3b-2 alert state: stop normal work, re-check reachable enemies every 20 ticks, and return to the
+ * state that was interrupted when none remain. Combat/flee branching is deliberately not here yet.
  */
 public final class AlertState implements GolemStateHandler {
+    private final AlertWatcher watcher = new AlertWatcher();
+    private @Nullable GolemState returnState;
+    private long nextScan;
+
     @Override
     public void onEnter(GolemStateMachine machine, ServerLevel level, CopperGolem golem, long gameTime) {
+        GolemState previous = machine.previousState();
+        returnState = previous == GolemState.ALERT ? GolemState.IDLE : previous;
+        nextScan = gameTime + AlertWatcher.INNER_INTERVAL;
         machine.host().stopAllWork(level, golem, gameTime);
     }
 
     @Override
     public void tick(GolemStateMachine machine, ServerLevel level, CopperGolem golem, long gameTime) {
-        // Reserved for 3b: watch the candidate, leave when it disappears or becomes unreachable.
+        if (gameTime < nextScan) {
+            return;
+        }
+        nextScan = gameTime + AlertWatcher.INNER_INTERVAL;
+        if (watcher.findInner(level, golem) == null) {
+            machine.transitionTo(returnState == null ? GolemState.IDLE : returnState, level, golem, gameTime);
+        }
+    }
+
+    @Override
+    public void onExit(GolemStateMachine machine, ServerLevel level, CopperGolem golem, long gameTime) {
+        returnState = null;
+        watcher.clear();
     }
 }

@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import org.jetbrains.annotations.Nullable;
 import dev.bettercoppergolemsorting.sort.PickupGroundItems;
+import dev.bettercoppergolemsorting.state.alert.AlertWatcher;
 
 /**
  * One Brain behaviour that owns the 3a state machine. The vanilla transport and the mod's ground
@@ -41,9 +42,12 @@ public final class GolemStateBehavior extends Behavior<CopperGolem> implements G
             MemoryModuleType.VISITED_BLOCK_POSITIONS,
             MemoryStatus.REGISTERED,
             MemoryModuleType.UNREACHABLE_TRANSPORT_BLOCK_POSITIONS,
+            MemoryStatus.REGISTERED,
+            MemoryModuleType.ATTACK_TARGET,
             MemoryStatus.REGISTERED);
 
     private final GolemStateMachine machine;
+    private final AlertWatcher alertWatcher = new AlertWatcher();
     private final TransportItemsBetweenContainers sorting;
     private final PickupGroundItems pickup;
 
@@ -76,6 +80,17 @@ public final class GolemStateBehavior extends Behavior<CopperGolem> implements G
     @Override
     protected void tick(ServerLevel level, CopperGolem golem, long gameTime) {
         this.machine.tick(level, golem, gameTime);
+        if (isNormalWork(this.machine.state())
+                && this.alertWatcher.tickOuter(level, golem, gameTime) != null) {
+            this.machine.transitionTo(GolemState.ALERT, level, golem, gameTime);
+        }
+    }
+
+    private static boolean isNormalWork(GolemState state) {
+        return state == GolemState.IDLE
+                || state == GolemState.SORTING
+                || state == GolemState.PICKUP
+                || state == GolemState.DELIVERING;
     }
 
     @Override
