@@ -331,6 +331,14 @@ Phase 2（`fallback: return_to_source`）：
 每 140 tick 重试一次。这是「混合内容整箱跳过」的必然结果，不是 bug。
 多放几个空箱，或者把那类物品的单条规则改成 `return_to_source`，就能收场。
 
+## 3a 状态机骨架（开发中）
+
+- 分支 `26.3-feature-state-machine` 从 `26.3-main` 拉出；新增 `state/` 包，把 transport 与地面拾取从 IDLE 行为列表移到 `GolemStateBehavior` 手动驱动。
+- 状态：`IDLE`、`SORTING`、`PICKUP`、`DELIVERING`、`ALERT`（3a 空壳）；`COMBAT`/`FLEE_*` 只占位，不参与 3a。
+- `IDLE` 在 priority 0；`SORTING` 优先于 `PICKUP`；`SORTING`/`PICKUP` 分别 600/200 tick 超时，失败/超时会设 140 tick `TRANSPORT_ITEMS_COOLDOWN_TICKS`，避免永久卡死。
+- `PICKUP` 捡到物品、`SORTING` 停止时主手仍有物品，都会进入 `DELIVERING`；`DELIVERING` 只在主手为空时回 `IDLE`，600 tick 仍找不到容器就丢下物品，并记录 thrower 避免自己立刻捡回。
+- `SortingConfig.debug_logging` 打开时输出状态迁移日志；完整设计见 [combat-state.md](docs/design/combat-state.md)。
+
 ## 开发与发布分支
 
 - 版本主线：`<mc_version>-main`，当前为 `26.3-main`；**只有这些版本主线可以发布**。

@@ -34,3 +34,4 @@
 | --- | --- | --- |
 | 2026-12-06 | `mixin/CopperGolemModelMixin.java`、`bettercoppergolemsorting.mixins.json` | 第1档：副手工具单手托举姿态（纯客户端，分支 `26.3-feature-one-hand-tool`） |
 | 2026-12-06 | `docs/design/one-hand-tool.md`、`event/ToolUseEvents.java`、`network/ToolUsePayload.java`、`client/ToolUseClient.java`、`mixin/CopperGolemRendererMixin.java`、`mixin/CopperGolemRenderStateMixin.java` | 第2档：事件+payload 触发，客户端 1s 正弦单手使用动画；已实机验收 |
+| 2026-12-06 | `state/`、`mixin/CopperGolemAiMixin.java`、`mixin/TransportItemsBetweenContainersAccessor.java`、`sort/PickupGroundItems.java`、`docs/design/combat-state.md` | 3a：状态机骨架，SORTING/PICKUP/DELIVERING 接管 IDLE 的搬运/拾取；600t 无容器丢物品；分支 `26.3-feature-state-machine` |

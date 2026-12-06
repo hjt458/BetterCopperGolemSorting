@@ -1,0 +1,123 @@
+package dev.bettercoppergolemsorting.state;
+
+import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
+import dev.bettercoppergolemsorting.state.alert.AlertState;
+import dev.bettercoppergolemsorting.state.normal.DeliveringState;
+import dev.bettercoppergolemsorting.state.normal.IdleState;
+import dev.bettercoppergolemsorting.state.normal.PickupState;
+import dev.bettercoppergolemsorting.state.normal.SortingState;
+import java.util.EnumMap;
+import java.util.Map;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.animal.golem.CopperGolem;
+
+/**
+ * Per-golem state machine. It is ticked by one Brain behaviour, {@code GolemStateBehavior}, so the
+ * golem still has exactly one tick source.
+ */
+public final class GolemStateMachine {
+    private final GolemStateHost host;
+    private final Map<GolemState, GolemStateHandler> handlers = new EnumMap<>(GolemState.class);
+    private GolemState state = GolemState.IDLE;
+    private long stateEnteredAt;
+    private long carryingSince = -1L;
+    private boolean running;
+
+    public GolemStateMachine(GolemStateHost host) {
+        this.host = host;
+        handlers.put(GolemState.IDLE, new IdleState());
+        handlers.put(GolemState.SORTING, new SortingState());
+        handlers.put(GolemState.PICKUP, new PickupState());
+        handlers.put(GolemState.DELIVERING, new DeliveringState());
+        handlers.put(GolemState.ALERT, new AlertState());
+        PlaceholderState placeholder = new PlaceholderState();
+        handlers.put(GolemState.COMBAT, placeholder);
+        handlers.put(GolemState.FLEE_START, placeholder);
+        handlers.put(GolemState.FLEE_RETREAT, placeholder);
+        handlers.put(GolemState.FLEE_PLAY_DEAD, placeholder);
+        handlers.put(GolemState.EXIT_FLEE, placeholder);
+    }
+
+    public void start(ServerLevel level, CopperGolem golem, long gameTime) {
+        if (running) {
+            return;
+        }
+        running = true;
+        stateEnteredAt = gameTime;
+        handler(state).onEnter(this, level, golem, gameTime);
+    }
+
+    public void tick(ServerLevel level, CopperGolem golem, long gameTime) {
+        if (!running) {
+            start(level, golem, gameTime);
+        }
+        handler(state).tick(this, level, golem, gameTime);
+    }
+
+    public void stop(ServerLevel level, CopperGolem golem, long gameTime) {
+        if (!running) {
+            return;
+        }
+        handler(state).onExit(this, level, golem, gameTime);
+        running = false;
+        host.stopAllWork(level, golem, gameTime);
+    }
+
+    /**
+     * Switches state. The caller must be in the current state's tick/enter path; the old handler's
+     * {@code onExit} runs before the new handler's {@code onEnter}.
+     */
+    public void transitionTo(GolemState next, ServerLevel level, CopperGolem golem, long gameTime) {
+        if (!running || next == state) {
+            return;
+        }
+        GolemState previous = state;
+        handler(state).onExit(this, level, golem, gameTime);
+        state = next;
+        stateEnteredAt = gameTime;
+        if (dev.bettercoppergolemsorting.SortingConfig.debug()) {
+            BetterCopperGolemSorting.LOGGER.info(
+                    "Golem {} state {} -> {} at tick {}",
+                    golem.getUUID(),
+                    previous,
+                    next,
+                    gameTime);
+        }
+        handler(state).onEnter(this, level, golem, gameTime);
+    }
+
+    public GolemState state() {
+        return state;
+    }
+
+    public long ticksInState(long gameTime) {
+        return Math.max(0L, gameTime - stateEnteredAt);
+    }
+
+    /** Starts measuring how long the golem has been carrying its current item. */
+    public void beginCarrying(long gameTime) {
+        if (carryingSince < 0L) {
+            carryingSince = gameTime;
+        }
+    }
+
+    public void clearCarrying() {
+        carryingSince = -1L;
+    }
+
+    public long carryingTicks(long gameTime) {
+        return carryingSince < 0L ? 0L : Math.max(0L, gameTime - carryingSince);
+    }
+
+    public GolemStateHost host() {
+        return host;
+    }
+
+    private GolemStateHandler handler(GolemState value) {
+        GolemStateHandler result = handlers.get(value);
+        if (result == null) {
+            throw new IllegalStateException("No handler registered for " + value);
+        }
+        return result;
+    }
+}

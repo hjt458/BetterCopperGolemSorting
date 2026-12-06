@@ -6,7 +6,7 @@ Minecraft 26.3 / NeoForge 26.3.0.76 的铜傀儡分拣模组：保留原版“�
 
 ## 分支与发布
 - 版本主线：`26.3-main`（由旧 `main` 重命名）；**只有 `*-main` 版本主线可以发布**。
-- 功能开发：从对应版本主线拉 `<mc_version>-feature-<slug>`，例如当前 `26.3-feature-one-hand-tool`；功能不直接提交到 `26.3-main`。
+- 功能开发：从对应版本主线拉 `<mc_version>-feature-<slug>`，当前 `26.3-feature-state-machine`（3a）；功能不直接提交到 `26.3-main`。
 - 新 MC 版本：从上一版本主线拉 `<new_version>-main`，旧版本主线保留，不混版本。
 - 旧 `main` 不再接收功能或发布；远端若仍有 `main`，只作历史分支。
 - 发布 tag/Release 只打在 `<mc_version>-main` 上。
@@ -24,6 +24,7 @@ src/main/java/dev/bettercoppergolemsorting/
 ├─ SortingConfig.java              NeoForge 配置
 ├─ command/                        /bettercoppergolemsorting 命令
 ├─ mixin/                          服务端 AI/搬运 + 客户端模型补丁
+├─ state/                          3a 状态机（IDLE/SORTING/PICKUP/DELIVERING/ALERT）
 ├─ rule/                           数据包规则解析、校验、自动创造栏规则
 └─ sort/                           目标搜索、策略解析、放置、回送、地面拾取
 src/main/resources/
@@ -31,6 +32,7 @@ src/main/resources/
 └─ data/.../rules/creative_tabs.json
 src/main/templates/META-INF/neoforge.mods.toml
 docs/design/one-hand-tool.md      第2档整体方案（已实现）
+docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已实现）
 ```
 
 ## 核心模块
@@ -38,7 +40,12 @@ docs/design/one-hand-tool.md      第2档整体方案（已实现）
 | --- | --- | --- |
 | `mixin/TransportItemsMixin.java` | 替换目标选择、容器合法性、放下判定、放置实现 | `getTransportTarget`、`isWantedBlock`、`matchesLeavingItemsRequirement`、`putDownItem` |
 | `mixin/CopperGolemModelMixin.java` | 客户端：副手工具的单手托举姿态 | `setupAnim`、`poseHeldItemArmsIfStill` |
-| `mixin/CopperGolemAiMixin.java` | 往 IDLE 优先级 2 插入地面拾取行为 | `getActivities` |
+| `mixin/CopperGolemAiMixin.java` | 把 IDLE 的 transport/pickup 换成状态机行为 | `getActivities` |
+| `state/GolemStateBehavior.java` | 3a 状态机唯一 Brain 行为；手动 tick transport/pickup | `GolemStateMachine`、`tryStartSorting`、`tryStartPickup` |
+| `state/GolemStateMachine.java` | 每傀儡状态切换、携带计时与超时 | `transitionTo`、`ticksInState`、`carryingTicks` |
+| `state/normal/DeliveringState.java` | 手里有物品时找容器；600 tick 无目标丢下物品 | `MAX_CARRY_TICKS`、`dropCarried` |
+| `state/normal/IdleState.java` / `SortingState.java` / `PickupState.java` | IDLE/SORTING/PICKUP 的进入与收尾 | `tryStartSorting`、`tryStartPickup` |
+| `mixin/TransportItemsBetweenContainersAccessor.java` | 读取 transport 当前目标以标记不可达 | `golemsortingplus$currentTarget` |
 | `sort/TargetFinder.java` | 按策略/未分类/回送找目标容器 | `find`、`findReturnChest` |
 | `sort/StrategyResolver.java` | 由箱内内容判定容器策略 | `containerStrategy`、`accepts` |
 | `sort/PlacementEngine.java` | merge_first 放置、槽位上限 | `canAccept`、`place`、`placeLoose` |
@@ -53,6 +60,7 @@ docs/design/one-hand-tool.md      第2档整体方案（已实现）
 - 自动把模组创造栏变成低优先级规则（`auto_modded_tabs`）。
 - 找不到目标时按 `fallback`：`keep` / `drop` / `return_to_source`。
 - 搬运冷却期（无目标）才捡地面掉落物，优先级低于分拣。
+- 拾取到物品或分拣中途停下时进入 `DELIVERING`；手里有物品不会直接回 `IDLE`，600 tick 仍找不到容器就丢下，并跳过自己丢的物品。
 - `/bettercoppergolemsorting` 查询规则/策略。
 
 ## 主流程
@@ -83,4 +91,4 @@ docs/design/one-hand-tool.md      第2档整体方案（已实现）
 - 第1档已用副手铁镐做过静态截图验收（`mc_acceptance.png`）；第2档已实机右键验收（1s 正弦，不再鬼畜），实现见 `docs/design/one-hand-tool.md` 顶部说明。
 
 ## 指纹
-`83f1099`（功能分支 `26.3-feature-one-hand-tool`；分支起点 `45498e8`）
+`HEAD`（功能分支 `26.3-feature-state-machine`；3a 状态机；分支起点 `45498e8`，主线 `26.3-main@ab14777`）

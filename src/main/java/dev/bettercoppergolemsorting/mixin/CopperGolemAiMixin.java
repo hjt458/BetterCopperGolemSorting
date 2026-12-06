@@ -4,10 +4,12 @@ import com.google.common.collect.ImmutableList;
 import com.mojang.datafixers.util.Pair;
 import dev.bettercoppergolemsorting.SortingConfig;
 import dev.bettercoppergolemsorting.sort.PickupGroundItems;
+import dev.bettercoppergolemsorting.state.GolemStateBehavior;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.entity.ai.ActivityData;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
+import net.minecraft.world.entity.ai.behavior.TransportItemsBetweenContainers;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.animal.golem.CopperGolemAi;
 import net.minecraft.world.entity.schedule.Activity;
@@ -17,14 +19,16 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Slots {@link PickupGroundItems} into the copper golem's IDLE activity at priority 2 — just above
- * the vanilla stroll (which moves to 3), far below the transport behaviour at 0. The behaviour
- * itself only starts while the transport behaviour is cooling down, so sorting always wins.
+ * Replaces the vanilla IDLE transport behaviour and the mod's old pickup insertion with a single
+ * {@link GolemStateBehavior}. That behaviour owns a 3a state machine and drives the transport and
+ * pickup instances itself, so IDLE/SORTING/PICKUP have one owner instead of three parallel tasks.
+ *
+ * <p>When the mod is disabled the activity list is returned untouched and the golem is vanilla.
  */
 @Mixin(CopperGolemAi.class)
 public abstract class CopperGolemAiMixin {
     @Inject(method = "getActivities", at = @At("RETURN"), cancellable = true)
-    private static void bettercoppergolemsorting$addGroundPickup(
+    private static void bettercoppergolemsorting$installStateMachine(
             CallbackInfoReturnable<List<ActivityData<CopperGolem>>> cir) {
         if (!SortingConfig.enabled()) {
             return;
@@ -38,17 +42,15 @@ public abstract class CopperGolemAiMixin {
             }
 
             ImmutableList.Builder<Pair<Integer, BehaviorControl<? super CopperGolem>>> pairs = ImmutableList.builder();
-            boolean inserted = false;
+            BehaviorControl<? super CopperGolem> stateMachine = new GolemStateBehavior();
+            pairs.add(Pair.of(0, stateMachine));
+
             for (Pair<Integer, ? extends BehaviorControl<? super CopperGolem>> pair : data.behaviorPriorityPairs()) {
-                int priority = pair.getFirst();
-                if (!inserted && priority >= 2) {
-                    pairs.add(Pair.of(2, new PickupGroundItems()));
-                    inserted = true;
+                BehaviorControl<? super CopperGolem> behavior = pair.getSecond();
+                if (behavior instanceof TransportItemsBetweenContainers || behavior instanceof PickupGroundItems) {
+                    continue;
                 }
-                pairs.add(Pair.of(priority >= 2 ? priority + 1 : priority, pair.getSecond()));
-            }
-            if (!inserted) {
-                pairs.add(Pair.of(2, new PickupGroundItems()));
+                pairs.add(Pair.of(pair.getFirst(), behavior));
             }
 
             rebuilt.add(ActivityData.create(

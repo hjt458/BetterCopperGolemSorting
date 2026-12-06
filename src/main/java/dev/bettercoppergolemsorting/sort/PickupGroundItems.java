@@ -96,6 +96,11 @@ public final class PickupGroundItems extends Behavior<PathfinderMob> {
             if (item.isRemoved() || item.hasPickUpDelay() || item.getAge() < minAge) {
                 continue;
             }
+            // Do not immediately re-pick an item this golem just abandoned after a failed delivery.
+            var thrower = item.getOwner();
+            if (thrower != null && body.getUUID().equals(thrower.getUUID())) {
+                continue;
+            }
             ItemStack stack = item.getItem();
             if (stack.isEmpty()) {
                 continue;
