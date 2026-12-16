@@ -120,4 +120,4 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-4a 已实机验证：铁剑箱 + 僵尸 `SORTING -> ALERT -> COMBAT -> IDLE`，无异常；cargo 策略 A 与战斗期空手右键拦截尚未单独验收，武器归还失败/保留日志未触发。
 
 ## 指纹
-`bf7f7e7`（功能分支 `26.3-feature-state-machine`；3a-3b-4a：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还；3b-4a 策略 A cargo 丢弃、战斗锁定拦截右键；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
+`cc9d5f5`（功能分支 `26.3-feature-state-machine`；3a-3b-4a：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还；3b-4a 策略 A cargo 丢弃、战斗锁定拦截右键；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
