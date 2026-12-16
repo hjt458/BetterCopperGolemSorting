@@ -965,7 +965,7 @@ combat/
 - 逃跑阈值：`AlertState` 在 `EXIT_FLEE` 返回时用 `COMBAT_REENTER=-0.45`，否则 `COMBAT_ENTER=-0.55`；`EXIT_FLEE` 在回到 `ALERT` 前检查 `FLEE_MIN_TICKS=100`，不足则继续 `FLEE_RETREAT`；`COMBAT_MIN_ENGAGE_TICKS=60` 限制刚进战斗就因勇气下降逃跑；`FLEE_MAX_TICKS=400` 统计整轮逃跑。
 - 雕像往返：`CopperGolemStatueBlockEntityMixin` 在 `createStatue` 后用 `CourageData.CODEC` 写入方块实体 `CUSTOM_DATA` 的 `courage` 键，在 `removeStatue` 返回后解码并 `CourageService.set`；保留 `killGrowth/threatSensitivity/version`。
 - 调试：`SortingCommand` 新增 `/bcgs state` 与 `/bcgs force <state>`（需 `debug_logging=true`）；`DebugProbe` 读取 `GolemStateBehavior.ACTIVE_MACHINES`、handler 的 `phase`，并反射调用 `transitionTo`。`attackDamage` 统一走 `GolemStateBehavior.attackDamage` 缓存。
-- 待验证/未做：3c 命中帧/粒子/音效/工具伤害差异；雕像往返与击杀成长实机验收；3b-5 的完整 `./gradlew build` 与最终指纹。
+- 已完成 `./gradlew build`（代码与文档同步后最终指纹 `4973829` 的后续文档提交）；待实机验收：3c 命中帧/粒子/音效/工具伤害差异、雕像往返与击杀成长、3b-5 的半血/可补刀/主目标丢失/400t 刷新完整场景。
 
 ### 3b 战斗任务
 

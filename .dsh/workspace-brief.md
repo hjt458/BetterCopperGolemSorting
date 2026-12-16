@@ -138,4 +138,4 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-5 已实机验证：`/bcgs state` 输出 `State IDLE prev=SORTING ticks=... phase=- target=- weapon=-`；`/bcgs force SORTING` 成功；`/bcgs courage` 正常输出五段勇气；低血量/战斗/逃跑与缓存刷新仍需补一轮集成验收；雕像往返与击杀成长尚未单独在游戏内验收。
 
 ## 指纹
-`9e28380`（功能分支 `26.3-feature-state-machine`；3a-3b-4b-3d：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还 + 客户端战斗姿势同步 + 装死/撤退；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
+`4973829`（功能分支 `26.3-feature-state-machine`；3a-3d + 3b-5 初步方案收口：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还 + 客户端战斗姿势 + 装死/撤退 + 勇气惰性刷新/击杀成长/主目标提升/雕像往返/调试反射；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
