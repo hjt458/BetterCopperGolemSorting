@@ -124,7 +124,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-3 已实机验证：铁剑 `ALERT -> COMBAT -> IDLE`（约 88 tick 击杀僵尸）；`ALERT -> FLEE_START -> FLEE_RETREAT -> EXIT_FLEE -> IDLE`（400 tick）；补 `ATTACK_DAMAGE` 属性与 `checkMemory` 后无 `Unregistered memory`/属性崩溃。
 - 3b-4a 已实机验证：铁剑箱 + 僵尸 `SORTING -> ALERT -> COMBAT -> IDLE`，无异常；cargo 策略 A 与战斗期空手右键拦截尚未单独验收，武器归还失败/保留日志未触发。
 - 3b-4b 已实机验证：`SORTING -> ALERT -> COMBAT`，payload 客户端无异常；主手战斗姿势可见；装死/命中特效未做。
-- 3d 已实机验证：`ALERT -> FLEE_START -> FLEE_PLAY_DEAD -> FLEE_RETREAT`（100+60 tick），威胁消失后 `EXIT_FLEE -> IDLE`；修复 `AlertState` 把 `EXIT_FLEE` 当返回状态导致的 `ALERT ↔ EXIT_FLEE` 循环。无异常。
+- 3d 已实机验证：`FLEE_PLAY_DEAD -> FLEE_RETREAT`（100+60 tick），威胁消失后 `EXIT_FLEE -> IDLE`；`AlertState` 返回状态修正为只允许正常状态，避免 `ALERT ↔ EXIT_FLEE` 循环。无异常；低血量/威胁触发的最后一轮场景未单独复测。
 
 ## 指纹
-`552953f`（功能分支 `26.3-feature-state-machine`；3a-3b-4b：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还 + 客户端战斗姿势同步；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
+`9e28380`（功能分支 `26.3-feature-state-machine`；3a-3b-4b-3d：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还 + 客户端战斗姿势同步 + 装死/撤退；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
