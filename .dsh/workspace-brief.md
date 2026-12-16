@@ -136,7 +136,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-4b 已实机验证：`SORTING -> ALERT -> COMBAT`，payload 客户端无异常；主手战斗姿势可见；装死/命中特效未做。
 - 3d 已实机验证：`FLEE_PLAY_DEAD -> FLEE_RETREAT`（100+60 tick），威胁消失后 `EXIT_FLEE -> IDLE`；`AlertState` 返回状态修正为只允许正常状态，避免 `ALERT ↔ EXIT_FLEE` 循环。无异常；低血量/威胁触发的最后一轮场景未单独复测。
 - 3b-5 已实机验证：`/bcgs state` 输出 `State IDLE prev=SORTING ticks=... phase=- target=- weapon=-`；`/bcgs force SORTING` 成功；`/bcgs courage` 正常输出五段勇气；低血量/战斗/逃跑与缓存刷新仍需补一轮集成验收；雕像往返与击杀成长尚未单独在游戏内验收。
-- 3c 基础表现已接入：攻击冷却 20 tick、主手 swing、`ParticleTypes.CRIT` 命中粒子、`doHurtTarget` 工具伤害/音效；独立命中帧延迟未做，粒子待目视验收。
+- 3c 表现已接入：攻击冷却 20 tick、主手 swing、5 tick 命中帧延迟、`ParticleTypes.CRIT` 命中粒子、`doHurtTarget` 工具伤害/音效；粒子与命中帧待目视验收。
 
 ## 指纹
 `4973829`（功能分支 `26.3-feature-state-machine`；3a-3d + 3b-5 初步方案收口：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还 + 客户端战斗姿势 + 装死/撤退 + 勇气惰性刷新/击杀成长/主目标提升/雕像往返/调试反射；分支起点 `45498e8`，主线 `26.3-main@ab14777`）

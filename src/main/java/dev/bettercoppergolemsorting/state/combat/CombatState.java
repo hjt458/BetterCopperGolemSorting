@@ -50,6 +50,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class CombatState implements GolemStateHandler {
     private static final int ATTACK_INTERVAL_TICKS = 20;
+    private static final int HIT_DELAY_TICKS = 5;
     private static final double APPROACH_DISTANCE_SQR = 9.0;
     private static final int STRENGTH_TICKS = 20 * 20;
     private static final int TAKE_INTERACTION_TICKS = 20;
@@ -69,12 +70,16 @@ public final class CombatState implements GolemStateHandler {
     private long phaseStartedAt;
     private boolean weaponPathChecked;
     private @Nullable BlockPos openedWeaponPos;
+    private long pendingHitAt = -1L;
+    private int pendingTargetId = -1;
 
     @Override
     public void onEnter(GolemStateMachine machine, ServerLevel level, CopperGolem golem, long gameTime) {
         machine.host().stopAllWork(level, golem, gameTime);
         golem.getNavigation().stop();
         openedWeaponPos = null;
+        pendingHitAt = -1L;
+        pendingTargetId = -1;
 
         LivingEntity target = machine.alertCandidate();
         if (!isValidTarget(golem, target)) {
@@ -121,6 +126,8 @@ public final class CombatState implements GolemStateHandler {
             machine.setCombatTarget(target);
             machine.setAlertCandidate(target);
             machine.setNextAttackTick(gameTime);
+            pendingHitAt = -1L;
+            pendingTargetId = -1;
             CourageService.refresh(golem, CourageRefreshReason.PRIMARY_LOST, target);
             CourageScheduler.onCombatStart(golem, target, gameTime);
         }
@@ -269,6 +276,8 @@ public final class CombatState implements GolemStateHandler {
         golem.getLookControl().setLookAt(target, 30.0F, 30.0F);
         if (golem.distanceToSqr(target) > APPROACH_DISTANCE_SQR
                 || !golem.getSensing().hasLineOfSight(target)) {
+            pendingHitAt = -1L;
+            pendingTargetId = -1;
             if (phase != Phase.APPROACH) {
                 setPhase(Phase.APPROACH, gameTime);
             }
@@ -280,20 +289,34 @@ public final class CombatState implements GolemStateHandler {
         if (phase != Phase.ATTACK) {
             setPhase(Phase.ATTACK, gameTime);
         }
+        if (pendingHitAt >= 0L) {
+            if (gameTime >= pendingHitAt) {
+                if (pendingTargetId == target.getId()
+                        && isValidTarget(golem, target)
+                        && golem.distanceToSqr(target) <= APPROACH_DISTANCE_SQR
+                        && golem.getSensing().hasLineOfSight(target)) {
+                    golem.doHurtTarget(level, target);
+                    level.sendParticles(
+                            ParticleTypes.CRIT,
+                            target.getX(),
+                            target.getY(0.6D),
+                            target.getZ(),
+                            8,
+                            0.25D,
+                            0.25D,
+                            0.25D,
+                            0.05D);
+                    machine.markAttackDamageDirty();
+                }
+                pendingHitAt = -1L;
+                pendingTargetId = -1;
+            }
+            return;
+        }
         if (gameTime >= machine.nextAttackTick()) {
-            golem.doHurtTarget(level, target);
             golem.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
-            level.sendParticles(
-                    ParticleTypes.CRIT,
-                    target.getX(),
-                    target.getY(0.6D),
-                    target.getZ(),
-                    8,
-                    0.25D,
-                    0.25D,
-                    0.25D,
-                    0.05D);
-            machine.markAttackDamageDirty();
+            pendingHitAt = gameTime + HIT_DELAY_TICKS;
+            pendingTargetId = target.getId();
             machine.setNextAttackTick(gameTime + ATTACK_INTERVAL_TICKS);
         }
     }
@@ -370,6 +393,8 @@ public final class CombatState implements GolemStateHandler {
         machine.setCombatTarget(null);
         phase = Phase.FIND_WEAPON;
         weaponPathChecked = false;
+        pendingHitAt = -1L;
+        pendingTargetId = -1;
     }
 
     private void openWeaponContainer(CopperGolem golem, BlockPos pos, Container container) {

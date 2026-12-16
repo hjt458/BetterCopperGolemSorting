@@ -979,9 +979,10 @@ combat/
 - `currentAttackDamage` 缓存：`GolemStateBehavior.attackDamage` / `GolemStateMachine.attackDamage` 在状态切换、拿/还/丢武器和攻击后失效；
 - 工具伤害差异：沿用 `Mob.doHurtTarget`，按主手物品属性与附魔结算；空手为 1.0；
 - 冷却：每 20 tick 一次，命中时主手 `swing`；
+- 命中帧：按 `ATTACK_INTERVAL_TICKS=20` 出刀，先 `swing`，延迟 `HIT_DELAY_TICKS=5` tick 后结算 `doHurtTarget`；目标离开范围/失去视线/换目标时取消本次命中；
 - 音效：沿用 `doHurtTarget` 的受击/攻击音效；命中时补充 `ParticleTypes.CRIT` 粒子；
 - 客户端动画：3b-4b 的 COMBAT 姿态与正弦挥动；
-- 仍未做：独立命中帧延迟、按武器定制的粒子/音效表。
+- 仍未做：按武器定制的粒子/音效表。
 
 ### 3d 逃跑（已实现）
 
@@ -1049,4 +1050,4 @@ combat/
 | 逃跑丢弃 | 只丢主手/副手；借来的武器直接丢，不还箱子 |
 | 群体协同 | 暂不做 |
 | 雕像物品放置组件传递 | 已实现 `CourageData` 写入 `CUSTOM_DATA` 的 `courage` 键，`removeStatue` 后恢复；尚需专门实机验收 |
-| 1.0 初步方案收口 | `CourageModel`/`CourageScheduler`/击杀成长/主目标提升/阈值/雕像/调试命令已接入；3c 基础表现（缓存/冷却/工具伤害/音效/命中粒子/客户端挥动）已接入；独立命中帧延迟与专门实机验收待补 |
+| 1.0 初步方案收口 | `CourageModel`/`CourageScheduler`/击杀成长/主目标提升/阈值/雕像/调试命令已接入；3c 表现（缓存/冷却/5t 命中帧/工具伤害/音效/命中粒子/客户端挥动）已接入；专门实机验收待补 |

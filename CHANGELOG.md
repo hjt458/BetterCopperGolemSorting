@@ -13,7 +13,7 @@
 - 第2档“单手使用动画”：空手右键副手带工具的铜傀儡，服务端发 `tool_use` payload，客户端播放 1.0 秒副手平滑正弦挥动并回到托举姿态；20 tick 冷却，不造成伤害/挖掘/耐久消耗。动画按实体 `tickCount` 连续计算，不使用关键帧/`AnimationState`，避免首尾跳变和鬼畜。
 - 副手工具朝向可在 `ItemInHandLayerMixin` 的 `TOOL_ROT_X/Y/Z` 调整，当前默认 `0°/0°/90°`；只影响“主手空、副手工具、IDLE”的铜傀儡，不影响主手货物和其他生物。
 - 调试辅助 `debug/DebugProbe`：仅在 `debug_logging = true` 时启用，可按名字反射读取/写入字段、调用方法（沿父类链查找并缓存句柄）；关闭时入口直接抛 `IllegalStateException`。不注册命令、不改现有逻辑，属纯测试/开发期工具。
-- 初步方案收口：新增 `CourageModel`/`CourageRefreshReason`/`CourageScheduler`，勇气改为只在触发点采集、按需计算缓存；`COMBAT` 接入半血/可补刀/主目标丢失刷新与 `COMBAT_MIN_ENGAGE_TICKS`、`COMBAT_LEAVE`，`AlertState` 接入 `COMBAT_REENTER`；`EXIT_FLEE` 用 `FLEE_MIN_TICKS` 防止立刻重新开战。击杀敌人时按 `killGrowth` 倍率增长 `baseCourage`（普通 1.0、boss 2.0）；主目标失效后从 secondary 提升最高威胁目标；铜傀儡与雕像往返时通过 `CUSTOM_DATA` 保存/恢复完整 `CourageData`。调试命令新增 `/bcgs state`、`/bcgs force <state>`（需 `debug_logging=true`），攻击力访问统一走缓存。战斗命中补充 `ParticleTypes.CRIT` 粒子，并更新 3c 基础表现说明。
+- 初步方案收口：新增 `CourageModel`/`CourageRefreshReason`/`CourageScheduler`，勇气改为只在触发点采集、按需计算缓存；`COMBAT` 接入半血/可补刀/主目标丢失刷新与 `COMBAT_MIN_ENGAGE_TICKS`、`COMBAT_LEAVE`，`AlertState` 接入 `COMBAT_REENTER`；`EXIT_FLEE` 用 `FLEE_MIN_TICKS` 防止立刻重新开战。击杀敌人时按 `killGrowth` 倍率增长 `baseCourage`（普通 1.0、boss 2.0）；主目标失效后从 secondary 提升最高威胁目标；铜傀儡与雕像往返时通过 `CUSTOM_DATA` 保存/恢复完整 `CourageData`。调试命令新增 `/bcgs state`、`/bcgs force <state>`（需 `debug_logging=true`），攻击力访问统一走缓存。战斗命中补充 5 tick 命中帧延迟（先 swing、延迟结算 `doHurtTarget`，目标离开范围/失去视线/换目标则取消）与 `ParticleTypes.CRIT` 粒子，并更新 3c 表现说明。
 
 ### Fixed
 - `TargetFinder` 的“没有可用容器”调试日志改为每傀儡每 200 tick 最多一次；`debug_logging` 保持默认关闭。此前分拣找不到空箱时每个 tick 打一条 INFO，一分钟可刷出数十万字节日志。
