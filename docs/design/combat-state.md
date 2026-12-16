@@ -1,6 +1,6 @@
 # 铜傀儡状态机 · 分拣/预警/战斗整体方案
 
-> 状态：3a/3b-1/3b-2/3b-3 已实现；3b-4a 武器搜索/战斗/归还已实现，3b-4b 客户端战斗姿势/挥动已实现（装死仍占位）
+> 状态：3a/3b-1/3b-2/3b-3 已实现；3b-4a 武器搜索/战斗/归还已实现，3b-4b 客户端战斗姿势/挥动已实现，3d 逃跑/装死已实现
 > 适用：Minecraft 26.3 / NeoForge 26.3.0.76 / Better Copper Golem Sorting  
 > 主线：`26.3-main`（当前 `ab14777`，第 2 档已合入，未发布）  
 > 功能分支：`26.3-feature-state-machine`，从 `26.3-main` 拉出  
@@ -820,6 +820,14 @@ boolean attackDamageDirty;
 - `EXIT_FLEE` 清 lock；
 - 如果退出时威胁还在，`EXIT_FLEE` 不直接回 `IDLE`，而是回 `ALERT` 重新判定；`FLEE_MIN_TICKS` 已保证不会瞬间重新进战斗。
 
+3d 实现落位：
+
+- `FleeStartState` 入口记录本轮的 `fleeStartedAt`；100 tick 装死结束后到 `FLEE_RETREAT` 时，`FleeRetreatState` 先等待 `PLAY_DEAD_RETREAT_TICKS=60` 再判定。
+- `FleePlayDeadState` 每 tick 清导航/速度并静止；`fleeElapsed >= FLEE_MAX_TICKS` 或检测到掉血立即退出装死，不掉血时按 100 tick 结束。
+- `FleeRetreatState` 在 8 个方向尝试 12–16 格候选点，用 `AlertPathProbe.canReach` 过滤；最多 3 次重选；无路/次数耗尽按 `canPlayDead` 转 `FLEE_PLAY_DEAD` 或 `EXIT_FLEE`。
+- `FLEE_MAX_TICKS=400` 现在统计整个逃跑 episode（`fleeElapsed`），不会被 `PLAY_DEAD/RETREAT` 互相切换重置。
+- `ExitFleeState` 退出时仍扫一次威胁：有威胁回 `ALERT`；`AlertState` 的 `returnState` 只允许 `IDLE/SORTING/PICKUP/DELIVERING`，不会把 `EXIT_FLEE` 再当返回状态。
+
 ## 11. 武器搜索与还武器
 
 - 复用 `TargetFinder` 的容器扫描：区块、AABB、上锁、阻挡、visited/unreachable、路径/视线。
@@ -960,12 +968,12 @@ combat/
 - `currentAttackDamage`、命中帧、冷却、工具伤害差异；
 - 音效/粒子/客户端动画。
 
-### 3d 逃跑
+### 3d 逃跑（已实现）
 
 - 丢弃物品、`FLEE_LOCK`、`RETREAT/PLAY_DEAD`；
 - transport 互斥；
 - 每次进入 `FLEE_START` 扣 `baseCourage` 0.04，clamp `[-1,1]`；
-- 逃跑/装死参数。
+- 逃跑/装死参数：低血量或撤退无路进 `FLEE_PLAY_DEAD`，100 tick 后威胁仍在接 60 tick `FLEE_RETREAT` 再判定；最多 3 次重选；单轮总上限 400 tick；`EXIT_FLEE` 有威胁回 `ALERT`、无威胁回 `IDLE`。
 
 ## 15. 调试命令
 

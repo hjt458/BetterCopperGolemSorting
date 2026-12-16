@@ -5,6 +5,7 @@ import dev.bettercoppergolemsorting.state.alert.AlertState;
 import dev.bettercoppergolemsorting.state.combat.CombatState;
 import dev.bettercoppergolemsorting.state.combat.WeaponSource;
 import dev.bettercoppergolemsorting.state.flee.ExitFleeState;
+import dev.bettercoppergolemsorting.state.flee.FleePlayDeadState;
 import dev.bettercoppergolemsorting.state.flee.FleeRetreatState;
 import dev.bettercoppergolemsorting.state.flee.FleeStartState;
 import dev.bettercoppergolemsorting.state.normal.DeliveringState;
@@ -37,6 +38,10 @@ public final class GolemStateMachine {
     private @Nullable LivingEntity alertCandidate;
     private @Nullable WeaponSource weaponSource;
     private long nextAttackTick;
+    private long lastPlayDeadTick = Long.MIN_VALUE;
+    private boolean retreatedSincePlayDead = true;
+    private int retreatMinTicks;
+    private long fleeStartedAt = -1L;
 
     public GolemStateMachine(GolemStateHost host) {
         this.host = host;
@@ -48,7 +53,7 @@ public final class GolemStateMachine {
         handlers.put(GolemState.COMBAT, new CombatState());
         handlers.put(GolemState.FLEE_START, new FleeStartState());
         handlers.put(GolemState.FLEE_RETREAT, new FleeRetreatState());
-        handlers.put(GolemState.FLEE_PLAY_DEAD, new PlaceholderState());
+        handlers.put(GolemState.FLEE_PLAY_DEAD, new FleePlayDeadState());
         handlers.put(GolemState.EXIT_FLEE, new ExitFleeState());
     }
 
@@ -170,6 +175,39 @@ public final class GolemStateMachine {
         }
         ItemStack hand = golem.getMainHandItem();
         return !hand.isEmpty() && ItemStack.isSameItem(hand, weaponSource.originalStack());
+    }
+
+    /** Marks the start of one flee episode so PLAY_DEAD/RETREAT transitions cannot extend it forever. */
+    public void markFleeStart(long gameTime) {
+        fleeStartedAt = gameTime;
+    }
+
+    public long fleeElapsed(long gameTime) {
+        return fleeStartedAt < 0L ? 0L : Math.max(0L, gameTime - fleeStartedAt);
+    }
+
+    /** Prevents two play-dead states back-to-back unless a retreat or 200 ticks happened between. */
+    public boolean canPlayDead(long gameTime) {
+        return retreatedSincePlayDead
+                || lastPlayDeadTick == Long.MIN_VALUE
+                || gameTime - lastPlayDeadTick >= dev.bettercoppergolemsorting.courage.CourageTuning.PLAY_DEAD_COOLDOWN_TICKS;
+    }
+
+    public void markPlayDead(long gameTime) {
+        lastPlayDeadTick = gameTime;
+        retreatedSincePlayDead = false;
+    }
+
+    public void markRetreated() {
+        retreatedSincePlayDead = true;
+    }
+
+    public int retreatMinTicks() {
+        return retreatMinTicks;
+    }
+
+    public void setRetreatMinTicks(int ticks) {
+        retreatMinTicks = Math.max(0, ticks);
     }
 
     public GolemStateHost host() {

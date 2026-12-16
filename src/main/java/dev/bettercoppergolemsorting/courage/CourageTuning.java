@@ -31,6 +31,10 @@ public final class CourageTuning {
     public static final int COMBAT_MIN_ENGAGE_TICKS = 60;
     public static final int FLEE_MIN_TICKS = 100;
     public static final int FLEE_MAX_TICKS = 400;
+    public static final int PLAY_DEAD_TICKS = 100;
+    public static final int PLAY_DEAD_RETREAT_TICKS = 60;
+    public static final int PLAY_DEAD_COOLDOWN_TICKS = 200;
+    public static final int RETREAT_RETRY_LIMIT = 3;
 
     private CourageTuning() {}
 }

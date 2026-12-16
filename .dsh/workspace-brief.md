@@ -83,6 +83,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-3：ALERT 后按 `combatCourage` 进 `COMBAT`（近战 `doHurtTarget`、20t 冷却）或 `FLEE_START -> FLEE_RETREAT -> EXIT_FLEE`；不做武器搜索/装备/归还，`FLEE_PLAY_DEAD` 占位。
 - 3b-4a：COMBAT 内按阶段找箱子武器、开箱取到主手、靠近攻击、无目标归还原箱；无武器空手战斗；主手非武器 cargo 进入战斗时丢脚下（策略 A，不自动收回）；战斗锁定期间空手右键不丢物品；`IdleState` 不把借来的武器送进 `DELIVERING`。
 - 3b-4b：状态机高层状态通过 `CombatStatePayload` 同步给跟踪玩家；客户端 COMBAT 显示主手单臂战斗姿势并用主手 swing 正弦挥动，FLEE_* 复用副手工具姿势；不改 `CopperGolemState`、不挂实体数据。
+- 3d：`FLEE_PLAY_DEAD` 100 tick 静止、挨打转撤退；`FLEE_RETREAT` 8 方向 12–16 格、最多 3 次、单轮 400 tick；`EXIT_FLEE` 有威胁回 `ALERT`、无威胁回 `IDLE`。
 - 按数据包规则把物品分拣到指定容器，避免污染别的策略箱。
 - 空箱/混装箱视为未分类，先到先得；`protect_strategy_containers` 可只填已分类箱。
 - 自动把模组创造栏变成低优先级规则（`auto_modded_tabs`）。
@@ -123,6 +124,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-3 已实机验证：铁剑 `ALERT -> COMBAT -> IDLE`（约 88 tick 击杀僵尸）；`ALERT -> FLEE_START -> FLEE_RETREAT -> EXIT_FLEE -> IDLE`（400 tick）；补 `ATTACK_DAMAGE` 属性与 `checkMemory` 后无 `Unregistered memory`/属性崩溃。
 - 3b-4a 已实机验证：铁剑箱 + 僵尸 `SORTING -> ALERT -> COMBAT -> IDLE`，无异常；cargo 策略 A 与战斗期空手右键拦截尚未单独验收，武器归还失败/保留日志未触发。
 - 3b-4b 已实机验证：`SORTING -> ALERT -> COMBAT`，payload 客户端无异常；主手战斗姿势可见；装死/命中特效未做。
+- 3d 已实机验证：`ALERT -> FLEE_START -> FLEE_PLAY_DEAD -> FLEE_RETREAT`（100+60 tick），威胁消失后 `EXIT_FLEE -> IDLE`；修复 `AlertState` 把 `EXIT_FLEE` 当返回状态导致的 `ALERT ↔ EXIT_FLEE` 循环。无异常。
 
 ## 指纹
 `552953f`（功能分支 `26.3-feature-state-machine`；3a-3b-4b：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还 + 客户端战斗姿势同步；分支起点 `45498e8`，主线 `26.3-main@ab14777`）

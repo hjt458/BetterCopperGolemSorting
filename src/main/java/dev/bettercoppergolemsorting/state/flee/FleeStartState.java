@@ -21,6 +21,7 @@ public final class FleeStartState implements GolemStateHandler {
 
     @Override
     public void onEnter(GolemStateMachine machine, ServerLevel level, CopperGolem golem, long gameTime) {
+        machine.markFleeStart(gameTime);
         CourageService.addBaseCourage(golem, -CourageTuning.FLEE_COURAGE_PENALTY);
         golem.addEffect(new MobEffectInstance(MobEffects.SPEED, SPEED_TICKS, 1));
         machine.host().stopAllWork(level, golem, gameTime);
@@ -33,7 +34,11 @@ public final class FleeStartState implements GolemStateHandler {
         golem.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
         golem.clearOpenedChestPos();
         golem.setState(CopperGolemState.IDLE);
-        machine.transitionTo(GolemState.FLEE_RETREAT, level, golem, gameTime);
+        boolean lowHealth = golem.getHealth() <= golem.getMaxHealth() * 0.25F;
+        GolemState next = lowHealth && machine.canPlayDead(gameTime)
+                ? GolemState.FLEE_PLAY_DEAD
+                : GolemState.FLEE_RETREAT;
+        machine.transitionTo(next, level, golem, gameTime);
     }
 
     private static void dropHand(ServerLevel level, CopperGolem golem, EquipmentSlot slot) {

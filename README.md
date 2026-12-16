@@ -378,6 +378,12 @@ Phase 2（`fallback: return_to_source`）：
 - `COMBAT` 显示主手单臂战斗姿势，攻击时用主手 `swingAnimation` 的正弦进度做专用挥动；`IDLE` 仍显示副手工具单臂托举；`FLEE_START/FLEE_RETREAT/FLEE_PLAY_DEAD/EXIT_FLEE` 复用副手工具抬起姿势。
 - 实测 `SORTING -> ALERT -> COMBAT`，客户端无异常；装死、命中粒子/音效仍待后续。
 
+## 3d 逃跑与装死（已实现）
+
+- `FLEE_START` 后低血量（≤25%）进 `FLEE_PLAY_DEAD`，否则进 `FLEE_RETREAT`；装死 100 tick、不无敌、不掉头不移动，挨打立即转 `FLEE_RETREAT`；`FLEE_RETREAT` 从 8 个方向选 12–16 格可达点，最多 3 次重选，最长 400 tick，威胁消失或超时进 `EXIT_FLEE`。
+- `EXIT_FLEE` 退出时仍有威胁回 `ALERT`，无威胁回 `IDLE`；`AlertState` 不再把 `EXIT_FLEE` 记为返回状态。
+- 实测 `ALERT -> FLEE_START -> FLEE_PLAY_DEAD -> FLEE_RETREAT`（60 tick 后或威胁消失）并回 `IDLE`，无异常。
+
 ## 开发与发布分支
 
 - 版本主线：`<mc_version>-main`，当前为 `26.3-main`；**只有这些版本主线可以发布**。

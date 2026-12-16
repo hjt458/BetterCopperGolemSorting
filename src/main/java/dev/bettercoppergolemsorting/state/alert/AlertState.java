@@ -23,7 +23,12 @@ public final class AlertState implements GolemStateHandler {
     @Override
     public void onEnter(GolemStateMachine machine, ServerLevel level, CopperGolem golem, long gameTime) {
         GolemState previous = machine.previousState();
-        returnState = previous == GolemState.ALERT ? GolemState.IDLE : previous;
+        returnState = previous == GolemState.IDLE
+                || previous == GolemState.SORTING
+                || previous == GolemState.PICKUP
+                || previous == GolemState.DELIVERING
+                ? previous
+                : GolemState.IDLE;
         nextScan = gameTime + AlertWatcher.INNER_INTERVAL;
         machine.host().stopAllWork(level, golem, gameTime);
     }
