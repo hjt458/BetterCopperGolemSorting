@@ -3,6 +3,8 @@ package dev.bettercoppergolemsorting.sort;
 import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
 import dev.bettercoppergolemsorting.SortingConfig;
 import dev.bettercoppergolemsorting.rule.SortingRule;
+import dev.bettercoppergolemsorting.state.combat.WeaponItems;
+import dev.bettercoppergolemsorting.state.combat.WeaponSource;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -163,6 +165,81 @@ public final class TargetFinder {
             }
         }
         return Optional.ofNullable(chosen);
+    }
+
+    /**
+     * Finds a chest containing a melee tool for a combat episode. Copper chests are preferred, then
+     * the nearest other chest. This deliberately does not change the destination search above: a
+     * copper chest is a valid weapon source even though it is never a sorting destination.
+     */
+    public static Optional<WeaponSource> findWeaponSource(ServerLevel level, Mob golem) {
+        int horizontal = 32;
+        int vertical = 8;
+        int chunkRadius = Math.floorDiv(horizontal, 16) + 1;
+        AABB searchArea = new AABB(golem.blockPosition()).inflate(horizontal, vertical, horizontal);
+        Set<GlobalPos> visited = golem.getBrain()
+                .getMemory(MemoryModuleType.VISITED_BLOCK_POSITIONS)
+                .orElse(Set.of());
+        Set<GlobalPos> unreachable = golem.getBrain()
+                .getMemory(MemoryModuleType.UNREACHABLE_TRANSPORT_BLOCK_POSITIONS)
+                .orElse(Set.of());
+
+        WeaponSource bestCopper = null;
+        double bestCopperDistance = Double.MAX_VALUE;
+        WeaponSource bestOther = null;
+        double bestOtherDistance = Double.MAX_VALUE;
+
+        ChunkPos origin = ChunkPos.containing(golem.blockPosition());
+        for (ChunkPos chunkPos : ChunkPos.rangeClosed(origin, chunkRadius).toList()) {
+            LevelChunk chunk = level.getChunkSource().getChunkNow(chunkPos.x(), chunkPos.z());
+            if (chunk == null) {
+                continue;
+            }
+            for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
+                if (!(blockEntity instanceof Container)) {
+                    continue;
+                }
+                BlockPos pos = blockEntity.getBlockPos();
+                if (!searchArea.contains(pos.getX(), pos.getY(), pos.getZ())) {
+                    continue;
+                }
+                BlockState state = blockEntity.getBlockState();
+                if (!(state.getBlock() instanceof ChestBlock)) {
+                    continue;
+                }
+                if (blockEntity instanceof BaseContainerBlockEntity locked && locked.isLocked()) {
+                    continue;
+                }
+                if (ChestBlock.isChestBlockedAt(level, pos)) {
+                    continue;
+                }
+                if (isAlreadyVisited(level, pos, state, visited, unreachable)) {
+                    continue;
+                }
+                TransportItemTarget target = TransportItemTarget.tryCreatePossibleTarget(blockEntity, level);
+                if (target == null) {
+                    continue;
+                }
+                int slot = WeaponItems.firstWeaponSlot(target.container());
+                if (slot < 0) {
+                    continue;
+                }
+                ItemStack stack = target.container().getItem(slot);
+                WeaponSource source = new WeaponSource(pos, slot, stack);
+                double distance = pos.distToCenterSqr(golem.position());
+                if (state.is(BlockTags.COPPER_CHESTS)) {
+                    if (distance < bestCopperDistance) {
+                        bestCopper = source;
+                        bestCopperDistance = distance;
+                    }
+                } else if (distance < bestOtherDistance) {
+                    bestOther = source;
+                    bestOtherDistance = distance;
+                }
+            }
+        }
+
+        return Optional.ofNullable(bestCopper != null ? bestCopper : bestOther);
     }
 
     /**

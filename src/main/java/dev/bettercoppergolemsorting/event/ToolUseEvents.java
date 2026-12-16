@@ -2,6 +2,7 @@ package dev.bettercoppergolemsorting.event;
 
 import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
 import dev.bettercoppergolemsorting.network.ToolUsePayload;
+import dev.bettercoppergolemsorting.state.GolemStateBehavior;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
@@ -42,6 +43,11 @@ public final class ToolUseEvents {
         }
         Player player = event.getEntity();
         if (player.level().isClientSide() || player.isSpectator()) {
+            return;
+        }
+        if (GolemStateBehavior.isCombatLocked(golem)) {
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCanceled(true);
             return;
         }
         if (event.getHand() != InteractionHand.MAIN_HAND

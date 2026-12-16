@@ -22,11 +22,17 @@ public final class AlertPathProbe {
     private AlertPathProbe() {}
 
     public static boolean canReach(ServerLevel level, LivingEntity from, LivingEntity to) {
-        if (!(from instanceof Mob mob) || from.level() != to.level()) {
+        if (from.level() != to.level()) {
+            return false;
+        }
+        return canReach(level, from, to.blockPosition());
+    }
+
+    public static boolean canReach(ServerLevel level, LivingEntity from, BlockPos target) {
+        if (!(from instanceof Mob mob)) {
             return false;
         }
         BlockPos start = from.blockPosition();
-        BlockPos target = to.blockPosition();
         PathNavigationRegion region = new PathNavigationRegion(
                 level,
                 start.offset(-MAX_PATH_LENGTH, -16, -MAX_PATH_LENGTH),

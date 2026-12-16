@@ -8,7 +8,12 @@ import dev.bettercoppergolemsorting.state.GolemStateMachine;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
+import net.minecraft.world.entity.animal.golem.CopperGolemState;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 
 /** Applies the one-per-episode courage penalty and flee buff, then starts the retreat. */
 public final class FleeStartState implements GolemStateHandler {
@@ -19,7 +24,29 @@ public final class FleeStartState implements GolemStateHandler {
         CourageService.addBaseCourage(golem, -CourageTuning.FLEE_COURAGE_PENALTY);
         golem.addEffect(new MobEffectInstance(MobEffects.SPEED, SPEED_TICKS, 1));
         machine.host().stopAllWork(level, golem, gameTime);
+        dropHand(level, golem, EquipmentSlot.MAINHAND);
+        dropHand(level, golem, EquipmentSlot.OFFHAND);
+        machine.setWeaponSource(null);
+        machine.clearCarrying();
+        golem.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+        golem.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        golem.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
+        golem.clearOpenedChestPos();
+        golem.setState(CopperGolemState.IDLE);
         machine.transitionTo(GolemState.FLEE_RETREAT, level, golem, gameTime);
+    }
+
+    private static void dropHand(ServerLevel level, CopperGolem golem, EquipmentSlot slot) {
+        ItemStack stack = golem.getItemBySlot(slot).copy();
+        if (stack.isEmpty()) {
+            return;
+        }
+        golem.setItemSlot(slot, ItemStack.EMPTY);
+        ItemEntity dropped = golem.spawnAtLocation(level, stack);
+        if (dropped != null) {
+            dropped.setThrower(golem);
+            dropped.setPickUpDelay(40);
+        }
     }
 
     @Override

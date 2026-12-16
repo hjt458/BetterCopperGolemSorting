@@ -363,6 +363,15 @@ Phase 2（`fallback: return_to_source`）：
 - 补 `CopperGolemAttributesMixin` 给铜傀儡 `ATTACK_DAMAGE=1.0`（原版没有该属性，`doHurtTarget` 会崩）；`ThreatScanner` 取 `ATTACK_TARGET` 前先 `checkMemory`。
 - 3b-3 不做武器搜索/装备/归还，战斗结束后主手武器会被 `DELIVERING` 当货物；客户端战斗动画待后续。
 
+## 3b-4a 武器搜索、战斗与归还（已实现）
+
+- `WeaponItems` 识别剑/斧/镐/锹/锄/`DataComponents.TOOL`；`TargetFinder.findWeaponSource` 扫描 32×8 内所有箱子（铜箱优先、再最近）。
+- `COMBAT` 阶段：找武器 -> 走过去 -> 开箱 20 tick 取武器 -> 靠近/每 20 tick 攻击 -> 无目标时归还；没有武器就空手战斗。
+- 主手原非武器 cargo 按策略 A 进入战斗时整组丢脚下，清空主手，不自动收回。
+- 归还优先原槽、其次空槽；容器没了/没空槽/路径失败/超时保留在主手并写 debug 日志。
+- `IdleState` 不把借来的武器送进 `DELIVERING`；`FLEE_START` 丢弃主手/副手并清 `WeaponSource`；`ToolUseEvents` 在战斗锁定期间拦截空手右键。
+- 实测：铁剑箱 + 僵尸 `SORTING -> ALERT -> COMBAT -> IDLE`；cargo A 与空手右键拦截尚未单独验收。客户端专用战斗姿势/动画、`FLEE_PLAY_DEAD` 待后续。
+
 ## 开发与发布分支
 
 - 版本主线：`<mc_version>-main`，当前为 `26.3-main`；**只有这些版本主线可以发布**。

@@ -1,6 +1,6 @@
 # 铜傀儡状态机 · 分拣/预警/战斗整体方案
 
-> 状态：3a/3b-1/3b-2 已实现；3b-3 最小战斗/逃跑已实现，3b-4 细化待做  
+> 状态：3a/3b-1/3b-2/3b-3 已实现；3b-4a 武器搜索/战斗/归还已实现，3b-4b 及客户端战斗动画待做
 > 适用：Minecraft 26.3 / NeoForge 26.3.0.76 / Better Copper Golem Sorting  
 > 主线：`26.3-main`（当前 `ab14777`，第 2 档已合入，未发布）  
 > 功能分支：`26.3-feature-state-machine`，从 `26.3-main` 拉出  
@@ -108,7 +108,7 @@ FLEE_START
 | `PICKUP` | 地面拾取：找地面物品、走过去、捡起；当前物品捡完再重新评估，不被新分拣任务中途打断 |
 | `DELIVERING` | 手中已有物品、尚未放进容器；只在此状态尝试找容器，主手为空才结束工作 |
 | `ALERT` | 停当前任务、锁 transport、看威胁、**刷新数据并计算一次勇气/伤害**；不找武器；记录进入前状态；决定进 `COMBAT` 还是 `FLEE_START`，威胁消失则回进入前状态 |
-| `COMBAT` | 执行战斗任务，允许重新选目标；正常不刷新数据，有缓存读缓存，半血/补刀/主目标丢失例外；主目标丢失且没有其他敌人时还武器后回 `IDLE` |
+| `COMBAT` | 执行战斗任务：找武器→取武器→锁定单一主目标→攻击→无目标时归还；正常不刷新数据，有缓存读缓存；主目标失效且没有其他敌人时还武器后回 `IDLE` |
 | `FLEE_START` | 丢弃主手/副手、清武器来源、设置 `FLEE_LOCK`、选逃跑子状态 |
 | `FLEE_RETREAT` | 远离威胁 |
 | `FLEE_PLAY_DEAD` | 停移动、不攻击、不捡东西 |
@@ -232,7 +232,7 @@ DONE
 - `TAKE_WEAPON`：打开容器、取出工具、记录 `WeaponSource(containerPos, slot, originalStack)`。
 - `FIND_TARGET`：选当前威胁或新目标；主目标丢失时先触发 `PRIMARY_LOST` 刷新，有 `secondary` 就提升为新主目标继续；`primary`/`secondary` 都空则 `RETURN_WEAPON -> DONE -> IDLE`。
 - `APPROACH`：走向目标，进入攻击距离后切 `ATTACK`。
-- `ATTACK`：面向目标、播放主手挥动（复用 §9.1 的姿势/正弦曲线）、命中帧用原版 `doHurtTarget`、冷却；目标失效回 `FIND_TARGET`，没有其他敌人再 `RETURN_WEAPON`。
+- `ATTACK`：面向目标、调用原版 `doHurtTarget` 并 `swing(MAIN_HAND)`，每 20 tick 一次；3b-4a 暂未实现 §9.1 的客户端专用战斗姿势/正弦曲线；目标失效回 `FIND_TARGET`，没有其他敌人再 `RETURN_WEAPON`。
 - `RETURN_WEAPON`：优先回原容器原槽位，其次空槽；容器没了就保留在主手并记日志。返回前先把主手恢复成进入战斗前的 cargo（寄存策略待定）。
 - `DONE`：回 `COMBAT` 重新判定，或退出战斗。
 
@@ -742,8 +742,8 @@ boolean attackDamageDirty;
 ```
 
 - 战斗武器固定**主手**：进入战斗/`TAKE_WEAPON` 时把武器放到主手，`COMBAT_LOCK` 期间 `getWeaponItem()` 返回武器，原版 `doHurtTarget` 的伤害、附魔、耐久、击退、武器攻击距离都成立。
-- 主手原有 cargo 在装备武器前寄存/放下；`RETURN_WEAPON` 后恢复 cargo。不能把 cargo 当武器，也不能让 transport 在战斗中把武器当货物收走。
-- `mobInteract` 在 `COMBAT_LOCK`/持械期间要挡住“空手右键把主手物品丢给玩家”的分支，否则玩家可从战斗中的铜傀儡手里拿走武器；非战斗仍保留原版丢物品行为。
+- 主手原有非武器 cargo 进入战斗时按策略 A 整组丢在脚下，清空主手；3b-4a 不自动恢复。不能把 cargo 当武器，也不能让 transport 在战斗中把武器当货物收走。
+- `ToolUseEvents` 在 `isCombatLocked`（`ALERT/COMBAT/FLEE_*/EXIT_FLEE` 或持借来武器）时取消空手右键，避免 `mobInteract` 把主手物品丢给玩家；非战斗仍保留原版丢物品行为。
 - 取 `golem.getAttributeValue(Attributes.ATTACK_DAMAGE)`；主手武器修饰符由 `collectEquipmentChanges` 按 `MAINHAND` 自动带入，**不要手动再加武器伤害**。
 - 副手工具/武器不参与 `ATTACK_DAMAGE`、附魔、耐久和武器攻击距离；3a 不接受副手武器方案。
 - 换武器、拿武器、放回武器、读档、工具损坏时置 dirty；
@@ -823,12 +823,12 @@ boolean attackDamageDirty;
 ## 11. 武器搜索与还武器
 
 - 复用 `TargetFinder` 的容器扫描：区块、AABB、上锁、阻挡、visited/unreachable、路径/视线。
-- 新增 `findWeaponSource`，只改“容器里有工具”的 predicate。
-- 默认所有箱子，铜箱优先；后续可配置。
-- 记录 `WeaponSource(containerPos, slot, originalStack)`。
-- `TAKE_WEAPON` 取出后放入**主手**；装备前把主手 cargo 寄存/放下，`RETURN_WEAPON` 后恢复（寄存策略待定）。
-- 战斗结束优先放回原容器原槽位；容器没了就保留在主手并记日志。
-- 主手已有战斗武器则跳过 `FIND/GO/TAKE`。
+- 已实现 `findWeaponSource`：只改“容器里有武器”的 predicate；所有箱子都搜，铜箱优先、再最近。
+- 记录 `WeaponSource(containerPos, slot, originalStack)`；内存态，不持久化。
+- `TAKE_WEAPON` 取出后放入**主手**；主手原有非武器 cargo 按 3b-4a 策略 A 丢在脚下，3b-4a 不恢复。
+- 战斗结束优先放回原容器原槽位，其次任意空槽；容器失效、无空槽、路径失败或 400 tick 超时则保留在主手并写 debug 日志。
+- 主手已有战斗武器则跳过 `FIND/GO/TAKE`；找不到武器就直接空手战斗。
+- 逃跑时 `FLEE_START` 丢弃主手/副手并清 `weaponSource`，不归还借来的武器。
 
 ## 12. Transport 与拾取
 
@@ -879,13 +879,11 @@ courage/
   snapshot/EnvironmentSnapshot.java
   snapshot/AllySnapshot.java
 combat/
-  CopperGolemStateMachine.java
-  CombatBehavior.java
-  CombatTask.java
+  CombatState.java
   WeaponSource.java
-  ThreatScanner.java
-  AttackAction.java
+  WeaponItems.java
 ```
+（`ThreatScanner` 在 `courage/`，`AlertPathProbe` 在 `state/alert/`。）
 
 ## 14. 分阶段
 
@@ -924,10 +922,28 @@ combat/
 - 实测：`IDLE -> ALERT -> COMBAT -> IDLE`（铁剑击杀僵尸约 88 tick）；`ALERT -> FLEE_START -> FLEE_RETREAT -> EXIT_FLEE -> IDLE`（400 tick）；未见异常；
 - 3b-3 已知缺口：不做武器搜索/装备/归还，战斗结束后主手武器会被 `DELIVERING` 当货物；`FLEE_PLAY_DEAD` 仍占位；没有客户端战斗动画；`COMBAT_LEAVE/REENTER` 与 `FLEE_MIN_TICKS` 已在常量里但尚未使用。
 
+### 3b-4a 武器搜索、战斗与归还（已实现）
+
+- `WeaponItems`：剑/斧/镐/锹/锄或带 `DataComponents.TOOL` 的栈都算近战武器；
+- `TargetFinder.findWeaponSource`：扫描 32×8 范围内所有箱子（含铜箱），命中优先级为“铜箱优先、再最近”，过滤上锁/阻挡/`visited`/`unreachable`，返回 `Optional<WeaponSource>`；
+- `WeaponSource(containerPos, slot, originalStack)`：内存态，复制栈；不持久化，不跨读档恢复；
+- `CombatState` 阶段：`FIND_WEAPON -> GO_TO_WEAPON -> TAKE_WEAPON -> APPROACH/ATTACK -> RETURN_WEAPON`；
+  - 进入战斗先停排序/拾取，主手已有武器直接跳过找武器；主手无武器则空手战斗；
+  - 主手非武器 cargo 走**策略 A**：进入战斗时整组丢在脚下（`pickUpDelay=40`），清空主手并 `clearCarrying()`，3b-4a 不自动恢复；
+  - `GO_TO_WEAPON` 用 `AlertPathProbe.canReach` 探测；不可达/超时（400 tick）记入 `unreachable` 并换箱子；
+  - 开箱后等 20 tick 取武器；取不到/槽位失效/箱子失效则关闭并重新搜索；
+  - `APPROACH` 追到 3 格内且有视线转 `ATTACK`；每 20 tick 调 `doHurtTarget` + `swing(MAIN_HAND)`；目标失效时重选主目标；
+  - 无目标时若持有借来的武器转 `RETURN_WEAPON`，否则直接回 `IDLE`；归还优先原槽位，其次空槽；容器失效、无空槽、路径失败或 400 tick 超时则保留主手并写 debug 日志；
+  - `FLEE_START` 丢弃主手/副手并清 `weaponSource`，不执行归还；
+  - `IdleState` 对持有的借来武器不进入 `DELIVERING`（等后续归还/逃跑策略处理）；
+  - `GolemStateBehavior` 暴露 `activeState` 与 `isCombatLocked`（`ALERT/COMBAT/FLEE_*/EXIT_FLEE` 或持有借来武器）；`ToolUseEvents` 在锁定时取消空手右键，避免 `mobInteract` 把主手物品丢给玩家；
+- 3b-4a 不做：客户端战斗姿势/专用挥动动画、`FLEE_PLAY_DEAD`、跨读档武器来源恢复、把 cargo 收回主手；`currentAttackDamage` 缓存仍未实现，勇气 B 直接读 `Attributes.ATTACK_DAMAGE`；
+- 实测：`SORTING -> ALERT -> COMBAT -> IDLE`（铁剑箱 + 僵尸；无“归还失败/保留武器”日志）；构建通过。cargo A 与空手右键拦截尚未在游戏内单独验收。
+
 ### 3b 战斗任务
 
-- `FIND_WEAPON/GO_TO_WEAPON/TAKE_WEAPON/FIND_TARGET/APPROACH/ATTACK/RETURN_WEAPON`（3b-3 只做最小 `COMBAT`，完整武器链路待 3b-4）；
-- 先只走位/挥手，不结算伤害（3b-3 已 `doHurtTarget` 结算）；
+- `FIND_WEAPON/GO_TO_WEAPON/TAKE_WEAPON/APPROACH/ATTACK/RETURN_WEAPON` 已由 3b-4a 实现；`FIND_TARGET` 简化为 `COMBAT.tick` 内的目标校验/重选，不单独设阶段；
+- 3b-4a 已用原版 `doHurtTarget` 结算伤害与耐久；客户端专用战斗动画仍属 3b-4b；
 - `CourageCollector` 接 `ThreatScanner` + 环境/友军采集；`DefaultCourageCalculator` 接完整 A/B/C；
 - 接击杀成长：`LivingDeathEvent` + `killGrowth` 倍率，不存 `killCount`；击杀事件只 invalidate，不扫描；主目标丢失由 `PRIMARY_LOST` 触发一次重算。
 
@@ -990,9 +1006,13 @@ combat/
 | 逃跑点 | 12–16 格远离 `primary`；无路转 `PLAY_DEAD`；最长 `FLEE_MAX_TICKS=400`；到点威胁还在最多重选 3 次 |
 | `FLEE_LOCK` | 从 `FLEE_START` 到 `EXIT_FLEE`；退出时威胁还在回 `ALERT`，不直接 `IDLE` |
 | 丢弃物拾取延迟 | 40 tick，不给 owner、不 `setNeverPickUp` |
-| 武器搜索 | 所有箱子，铜箱优先 |
+| 武器搜索 | 3b-4a：所有箱子，铜箱优先、再最近；`TargetFinder.findWeaponSource` |
+| 武器/cargo 策略 | 3b-4a 策略 A：主手非武器 cargo 进入战斗时整组丢脚下、清空主手，不自动恢复；主手已有武器跳过搜索 |
+| 战斗归还 | 3b-4a：原槽→空槽；容器失效/无空槽/路径失败/超时保留主手并写 debug 日志；不跨读档 |
+| 战斗交互拦截 | 3b-4a：`ToolUseEvents` 在 `isCombatLocked` 时取消空手右键 |
+| 3b-4a 实测 | 铁剑箱 + 僵尸：`SORTING -> ALERT -> COMBAT -> IDLE`；cargo A 与右键拦截未单独验收 |
 | 耐久 | 3a 正常消耗（`doHurtTarget` 调 `weaponItem.hurtEnemy`） |
-| 客户端同步 | 3a 不做 |
+| 客户端同步 | 3a 不做；3b-4a 仍不做 |
 | 目标选择 | 只认 `primary`；`secondary` 只算勇气；`primary` 失效/40t 不可达才从 `secondary` 提升 |
 | 玩家 | 永远不是战斗目标；玩家打铜傀儡也不进 `ALERT`/`COMBAT`，原版 `AnimalPanic` 可能单独触发 |
 | 逃跑丢弃 | 只丢主手/副手；借来的武器直接丢，不还箱子 |

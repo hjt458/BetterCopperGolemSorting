@@ -3,6 +3,8 @@ package dev.bettercoppergolemsorting.state;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -40,6 +42,8 @@ public final class GolemStateBehavior extends Behavior<CopperGolem> implements G
     private static final int TRANSPORT_HORIZONTAL_SEARCH = 32;
     private static final int TRANSPORT_VERTICAL_SEARCH = 8;
 
+    private static final Map<UUID, GolemStateMachine> ACTIVE_MACHINES = new ConcurrentHashMap<>();
+
     private static final Map<MemoryModuleType<?>, MemoryStatus> REQUIRED_MEMORIES = Map.of(
             MemoryModuleType.VISITED_BLOCK_POSITIONS,
             MemoryStatus.REGISTERED,
@@ -76,6 +80,7 @@ public final class GolemStateBehavior extends Behavior<CopperGolem> implements G
             dev.bettercoppergolemsorting.BetterCopperGolemSorting.LOGGER.info(
                     "Golem {} state behavior start", golem.getUUID());
         }
+        ACTIVE_MACHINES.put(golem.getUUID(), this.machine);
         this.machine.start(level, golem, gameTime);
     }
 
@@ -110,7 +115,29 @@ public final class GolemStateBehavior extends Behavior<CopperGolem> implements G
 
     @Override
     protected void stop(ServerLevel level, CopperGolem golem, long gameTime) {
+        ACTIVE_MACHINES.remove(golem.getUUID(), this.machine);
         this.machine.stop(level, golem, gameTime);
+    }
+
+    /** Used by the interaction event to protect a golem that is currently fighting or fleeing. */
+    public static @Nullable GolemState activeState(CopperGolem golem) {
+        GolemStateMachine machine = ACTIVE_MACHINES.get(golem.getUUID());
+        return machine == null ? null : machine.state();
+    }
+
+    public static boolean isCombatLocked(CopperGolem golem) {
+        GolemStateMachine machine = ACTIVE_MACHINES.get(golem.getUUID());
+        if (machine == null) {
+            return false;
+        }
+        GolemState state = machine.state();
+        return state == GolemState.ALERT
+                || state == GolemState.COMBAT
+                || state == GolemState.FLEE_START
+                || state == GolemState.FLEE_RETREAT
+                || state == GolemState.FLEE_PLAY_DEAD
+                || state == GolemState.EXIT_FLEE
+                || machine.hasBorrowedWeapon(golem);
     }
 
     @Override

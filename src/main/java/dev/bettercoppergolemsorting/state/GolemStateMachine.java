@@ -3,6 +3,7 @@ package dev.bettercoppergolemsorting.state;
 import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
 import dev.bettercoppergolemsorting.state.alert.AlertState;
 import dev.bettercoppergolemsorting.state.combat.CombatState;
+import dev.bettercoppergolemsorting.state.combat.WeaponSource;
 import dev.bettercoppergolemsorting.state.flee.ExitFleeState;
 import dev.bettercoppergolemsorting.state.flee.FleeRetreatState;
 import dev.bettercoppergolemsorting.state.flee.FleeStartState;
@@ -15,6 +16,7 @@ import java.util.Map;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -31,6 +33,7 @@ public final class GolemStateMachine {
     private boolean running;
     private @Nullable LivingEntity combatTarget;
     private @Nullable LivingEntity alertCandidate;
+    private @Nullable WeaponSource weaponSource;
     private long nextAttackTick;
 
     public GolemStateMachine(GolemStateHost host) {
@@ -145,6 +148,23 @@ public final class GolemStateMachine {
 
     public void setNextAttackTick(long tick) {
         nextAttackTick = tick;
+    }
+
+    public @Nullable WeaponSource weaponSource() {
+        return weaponSource;
+    }
+
+    public void setWeaponSource(@Nullable WeaponSource source) {
+        weaponSource = source;
+    }
+
+    /** True when the main hand still holds the weapon taken from {@link #weaponSource()}. */
+    public boolean hasBorrowedWeapon(CopperGolem golem) {
+        if (weaponSource == null) {
+            return false;
+        }
+        ItemStack hand = golem.getMainHandItem();
+        return !hand.isEmpty() && ItemStack.isSameItem(hand, weaponSource.originalStack());
     }
 
     public GolemStateHost host() {

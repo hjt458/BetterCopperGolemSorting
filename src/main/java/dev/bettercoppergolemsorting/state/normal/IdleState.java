@@ -12,6 +12,15 @@ import net.minecraft.world.entity.animal.golem.CopperGolem;
 public final class IdleState implements GolemStateHandler {
     @Override
     public void tick(GolemStateMachine machine, ServerLevel level, CopperGolem golem, long gameTime) {
+        if (machine.weaponSource() != null) {
+            if (machine.hasBorrowedWeapon(golem)) {
+                // A borrowed combat weapon is never cargo: wait for the next alert or flee.
+                machine.clearCarrying();
+                return;
+            }
+            // The weapon broke or the hand changed; the source is stale.
+            machine.setWeaponSource(null);
+        }
         if (!golem.getMainHandItem().isEmpty()) {
             machine.beginCarrying(gameTime);
             machine.transitionTo(GolemState.DELIVERING, level, golem, gameTime);
