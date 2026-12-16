@@ -35,7 +35,7 @@ public final class DefaultCourageCalculator implements CourageCalculator {
         return new CourageResult(self, threat, environment, combat, CourageStage.from(combat), gameTime);
     }
 
-    private static float threatValue(EnemyThreat enemy, float sensitivity) {
+    public static float threatValue(EnemyThreat enemy, float sensitivity) {
         float damage = (float) Math.tanh(enemy.attackDamage() / CourageTuning.DAMAGE_THREAT_SCALE)
                 * CourageTuning.DAMAGE_THREAT_WEIGHT;
         damage += enemy.canReachMe() ? CourageTuning.CAN_REACH_PENALTY : 0.0F;

@@ -928,7 +928,7 @@ combat/
 - `CopperGolemAttributesMixin`：原版铜傀儡没有 `ATTACK_DAMAGE`，给 `createAttributes()` 补 base 1.0，否则 `Mob.doHurtTarget` 会抛 `Can't find attribute minecraft:attack_damage`；
 - `ThreatScanner.isTargeting` 用 `Brain.checkMemory(ATTACK_TARGET, REGISTERED)` 再取 memory，避免无该 memory 的 `Enemy` 触发 `Unregistered memory fetched`；
 - 实测：`IDLE -> ALERT -> COMBAT -> IDLE`（铁剑击杀僵尸约 88 tick）；`ALERT -> FLEE_START -> FLEE_RETREAT -> EXIT_FLEE -> IDLE`（400 tick）；未见异常；
-- 3b-3 已知缺口：不做武器搜索/装备/归还，战斗结束后主手武器会被 `DELIVERING` 当货物；`FLEE_PLAY_DEAD` 仍占位；没有客户端战斗动画；`COMBAT_LEAVE/REENTER` 与 `FLEE_MIN_TICKS` 已在常量里但尚未使用。
+- 3b-3 当时的已知缺口：不做武器搜索/装备/归还，战斗结束后主手武器会被 `DELIVERING` 当货物；`FLEE_PLAY_DEAD` 占位；没有客户端战斗动画；`COMBAT_LEAVE/REENTER` 与 `FLEE_MIN_TICKS` 未使用。后续 3b-4a、3b-4b、3d 与收口已补齐这些项。
 
 ### 3b-4a 武器搜索、战斗与归还（已实现）
 
@@ -945,7 +945,7 @@ combat/
   - `FLEE_START` 丢弃主手/副手并清 `weaponSource`，不执行归还；
   - `IdleState` 对持有的借来武器不进入 `DELIVERING`（等后续归还/逃跑策略处理）；
   - `GolemStateBehavior` 暴露 `activeState` 与 `isCombatLocked`（`ALERT/COMBAT/FLEE_*/EXIT_FLEE` 或持有借来武器）；`ToolUseEvents` 在锁定时取消空手右键，避免 `mobInteract` 把主手物品丢给玩家；
-- 3b-4a 不做：客户端战斗姿势/专用挥动动画、`FLEE_PLAY_DEAD`、跨读档武器来源恢复、把 cargo 收回主手；`currentAttackDamage` 缓存仍未实现，勇气 B 直接读 `Attributes.ATTACK_DAMAGE`；
+- 3b-4a 当时不做：客户端战斗姿势/专用挥动动画、`FLEE_PLAY_DEAD`、跨读档武器来源恢复、把 cargo 收回主手；`currentAttackDamage` 缓存与勇气 lazy 刷新由后续收口实现；
 - 实测：`SORTING -> ALERT -> COMBAT -> IDLE`（铁剑箱 + 僵尸；无“归还失败/保留武器”日志）；构建通过。cargo A 与空手右键拦截尚未在游戏内单独验收。
 
 ### 3b-4b 客户端战斗姿势与挥动（已实现）
@@ -953,8 +953,19 @@ combat/
 - 状态同步改用自定义 payload：`CombatStatePayload(entityId, stateOrdinal)` 在 `GolemStateMachine.start/transitionTo/stop` 时通过 `PacketDistributor.sendToPlayersTrackingEntity` 发给跟踪玩家；`CombatStateClient` 缓存实体 id → `GolemState`（`IDLE` 时移除），`CopperGolemRendererMixin` 每帧读取并写入 `CombatRenderState`。
 - 不把 mod 数据挂到 `CopperGolem` 上：`CopperGolem` 的静态初始化若被 mixin 触碰会在启动期触发 `ExceptionInInitializerError`，因此不新增 `GolemStateSync` 接口或实体数据 serializer；`GolemState` 也不再加客户端同步值。
 - 客户端渲染 `CopperGolemModelMixin` 读取 `CombatRenderState`：`COMBAT` 使用主手单臂抬起的战斗姿势，主手 `swingAnimation` 驱动 `sin(progress*PI)` 挥动（覆盖原版关键帧）；`IDLE` 保留副手工具单臂托举；`FLEE_START/FLEE_RETREAT/FLEE_PLAY_DEAD/EXIT_FLEE` 复用副手工具抬起姿势（不新增 `COMBAT_ARMED` 或客户端 `AnimationState`）。
-- 3b-4b 不做：新的战斗动画定义、命中帧/粒子/音效、把武器搜索/装死逻辑扩展到客户端；`FLEE_PLAY_DEAD` 仍占位。
+- 3b-4b 当时不做：新的战斗动画定义、命中帧/粒子/音效、把武器搜索/装死逻辑扩展到客户端；`FLEE_PLAY_DEAD` 由 3d 补齐。
 - 实测：服务端 `IDLE -> SORTING -> ALERT -> COMBAT`；客户端 payload 无异常，主手战斗姿势可见。构建通过。
+
+### 初步方案收口（3b-5，已实现）
+
+- 勇气运行时模型：新增 `CourageModel`（每傀儡收集输入、缓存结果、版本号）与 `CourageRefreshReason`（`ALERT/FLEE_INTERVAL/HALF_HEALTH/PRIMARY_FINISHABLE/PRIMARY_LOST/DEBUG`）；`CourageService` 维护 `UUID -> CourageModel`，正常路径只读缓存，`refresh` 时才采集；`ALERT`、`FLEE_START`、`FLEE_*` 400 tick、半血/可补刀、主目标丢失、DEBUG 命令为刷新点。
+- 调度：新增 `CourageScheduler` 维护每傀儡的逃跑刷新计时、半血/补刀武装状态与主目标 id；`COMBAT` 只在半血跨越 50%（重新 >55% 武装）、主目标进入可补刀区间（`FINISH_HITS=3`）或主目标丢失时刷新；`FLEE_*` 每 400 tick 刷新，并随 `onFleeStart` 重置。
+- 击杀成长：`CourageEvents.onLivingDeath` 在击杀者为铜傀儡且目标为敌对生物时调用 `CourageService.addKillGrowth`（普通 1.0、最大生命 >=100 的敌人 2.0；公式与 5.8 一致）；不存 `killCount`，击杀事件不立即扫描威胁。
+- 主目标丢失/提升：`CombatState` 失效时先按 `ThreatScanner` primary 取目标，空则从 secondary 中按 `threatValue` 取最高并提升；`PRIMARY_LOST` 刷新后继续战斗；无目标时“持有借来武器 -> RETURN_WEAPON，否则 IDLE”。
+- 逃跑阈值：`AlertState` 在 `EXIT_FLEE` 返回时用 `COMBAT_REENTER=-0.45`，否则 `COMBAT_ENTER=-0.55`；`EXIT_FLEE` 在回到 `ALERT` 前检查 `FLEE_MIN_TICKS=100`，不足则继续 `FLEE_RETREAT`；`COMBAT_MIN_ENGAGE_TICKS=60` 限制刚进战斗就因勇气下降逃跑；`FLEE_MAX_TICKS=400` 统计整轮逃跑。
+- 雕像往返：`CopperGolemStatueBlockEntityMixin` 在 `createStatue` 后用 `CourageData.CODEC` 写入方块实体 `CUSTOM_DATA` 的 `courage` 键，在 `removeStatue` 返回后解码并 `CourageService.set`；保留 `killGrowth/threatSensitivity/version`。
+- 调试：`SortingCommand` 新增 `/bcgs state` 与 `/bcgs force <state>`（需 `debug_logging=true`）；`DebugProbe` 读取 `GolemStateBehavior.ACTIVE_MACHINES`、handler 的 `phase`，并反射调用 `transitionTo`。`attackDamage` 统一走 `GolemStateBehavior.attackDamage` 缓存。
+- 待验证/未做：3c 命中帧/粒子/音效/工具伤害差异；雕像往返与击杀成长实机验收；3b-5 的完整 `./gradlew build` 与最终指纹。
 
 ### 3b 战斗任务
 
@@ -981,8 +992,8 @@ combat/
 /bcgs courage               查看 base / A / B / C / combat / stage / hp / dmg（3b-1 已实现）
 /bcgs courage set <value>   设置 base（-1..1，3b-1 已实现）
 /bcgs courage add <value>   增减 base（-1..1，3b-1 已实现）
-/bcgs state                 查看当前状态（3a+ 待实现）
-/bcgs force <state>         强制切换状态（3a+ 待实现）
+/bcgs state                 查看当前状态（已实现；需 debug_logging=true）
+/bcgs force <state>         强制切换状态（已实现；需 debug_logging=true）
 ```
 
 ## 16. 验收
@@ -1029,8 +1040,9 @@ combat/
 | 3b-4a 实测 | 铁剑箱 + 僵尸：`SORTING -> ALERT -> COMBAT -> IDLE`；cargo A 与右键拦截未单独验收 |
 | 耐久 | 3a 正常消耗（`doHurtTarget` 调 `weaponItem.hurtEnemy`） |
 | 客户端同步 | 3a/3b-4a 不做；3b-4b 用 `CombatStatePayload` 同步高层状态（仅跟踪玩家的客户端缓存），不把数据挂到实体 |
-| 目标选择 | 只认 `primary`；`secondary` 只算勇气；`primary` 失效/40t 不可达才从 `secondary` 提升 |
+| 目标选择 | 优先 `primary`；`secondary` 算勇气并在 `primary` 丢失时按 `threatValue` 提升为新的 `primary`；两者皆空 -> 归还/IDLE |
 | 玩家 | 永远不是战斗目标；玩家打铜傀儡也不进 `ALERT`/`COMBAT`，原版 `AnimalPanic` 可能单独触发 |
 | 逃跑丢弃 | 只丢主手/副手；借来的武器直接丢，不还箱子 |
 | 群体协同 | 暂不做 |
-| 雕像物品放置组件传递 | 实现时验证 |
+| 雕像物品放置组件传递 | 已实现 `CourageData` 写入 `CUSTOM_DATA` 的 `courage` 键，`removeStatue` 后恢复；尚需专门实机验收 |
+| 1.0 初步方案收口 | `CourageModel`/`CourageScheduler`/击杀成长/主目标提升/阈值/雕像/调试命令已接入；3c 命中帧/音效/粒子与专门实机验收待补 |

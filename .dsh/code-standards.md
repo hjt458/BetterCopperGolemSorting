@@ -40,3 +40,5 @@
 | 2026-12-06 | `courage/ThreatScanner.java`、`courage/EnvironmentCourage.java`、`courage/CourageCollector.java`、`state/alert/`、`GolemStateBehavior.java`、`combat-state.md` | 3b-2：B 威胁/目标过滤、C 环境/友军、A/B/C 聚合、ALERT 外层/内层扫描；不接战斗 |
 | 2026-12-06 | `state/combat/`、`state/flee/`、`mixin/CopperGolemAttributesMixin.java`、`courage/ThreatScanner.java`、`GolemStateMachine.java`、`AlertState.java`、`combat-state.md` | 3b-3：最小 COMBAT/FLEE，补 ATTACK_DAMAGE 属性与 ATTACK_TARGET 注册检查；进入战斗力量 II 20s、进入逃跑迅捷 II 10s |
 | 2026-12-06 | `sort/TargetFinder.java` | 修复“无可用容器”调试日志每 tick 刷屏，改为每傀儡每 200 tick 最多一条 |
+| 2026-12-17 | `debug/DebugProbe.java` | 新增反射调试探针：按名读写字段/调方法，沿父类链查找并缓存，仅 `debug_logging=true` 时可用（方案 B） |
+| 2026-12-17 | `courage/CourageModel.java`、`CourageRefreshReason.java`、`CourageScheduler.java`、`CourageService.java`、`event/CourageEvents.java`、`command/SortingCommand.java`、`state/combat/CombatState.java`、`state/flee/*`、`mixin/CopperGolemStatueBlockEntityMixin.java` | 初步方案收口：勇气惰性刷新/缓存、击杀成长、主目标提升、阈值与 FLEE_MIN_TICKS、雕像 CourageData 往返、`/bcgs state/force` 调试命令 |

@@ -59,6 +59,16 @@
 - 主手有物品时仍保持原版双手抱——主手是 transport 的货物缓冲，刻意不做单手化。
 - 给副手物品：`/item replace entity @e[type=copper_golem,limit=1] weapon.offhand with minecraft:iron_pickaxe`。
 
+### 勇气与战斗（初步方案）
+
+除分拣外，铜傀儡现在有持久化的“勇气值”和一套独立状态机（`IDLE/SORTING/PICKUP/DELIVERING/ALERT/COMBAT/FLEE_START/FLEE_RETREAT/FLEE_PLAY_DEAD/EXIT_FLEE`）：
+
+- 勇气 `combat = clamp(A - F(B) + C, -1, 1)`：`A` 看自身血量与力量，`B` 看当前目标为自己且能到达的敌人，`C` 看维度/群系、天气、时间与附近友军；结果分五档（`COLLAPSED/TIMID/STEADY/BRAVE/FEARLESS`）。
+- 发现可到达的敌人后先 `ALERT`，再按勇气和阈值进入 `COMBAT` 或 `FLEE_START`。战斗会找箱子里的剑/斧/镐/锹/锄，开箱取到主手后追击并每 20 tick 攻击一次；无目标时把借来的武器还回原箱（优先原槽位，其次空槽）。
+- 进战斗时主手原有的非武器货物会丢在脚下，不自动收回；逃跑时主手/副手都会被丢下，之后不再执行还武器。装死 100 tick，可在挨打时打断为撤退；单轮逃跑总上限 400 tick。
+- 勇气在 `ALERT`、逃跑周期、半血/可补刀、主目标丢失和击杀时惰性刷新；击杀成长存的是个体倍率 `killGrowth`，不记录击杀数。铜傀儡变成雕像再恢复时，`CourageData` 通过雕像方块实体的 `CUSTOM_DATA` 完整往返。
+- `debug_logging = true` 时可用 `/bcgs state` 查看当前状态，用 `/bcgs force <state>` 强制切换；`/bcgs courage` 可查看/设置勇气。战斗细节与已实现范围见 `docs/design/combat-state.md`。
+
 ## 规则文件
 
 放在数据包里：`data/<命名空间>/copper_golem_sorting/rules/<任意名>.json`，改完 `/reload` 立即生效。

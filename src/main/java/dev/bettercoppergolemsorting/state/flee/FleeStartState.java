@@ -1,5 +1,7 @@
 package dev.bettercoppergolemsorting.state.flee;
 
+import dev.bettercoppergolemsorting.courage.CourageRefreshReason;
+import dev.bettercoppergolemsorting.courage.CourageScheduler;
 import dev.bettercoppergolemsorting.courage.CourageService;
 import dev.bettercoppergolemsorting.courage.CourageTuning;
 import dev.bettercoppergolemsorting.state.GolemState;
@@ -22,6 +24,7 @@ public final class FleeStartState implements GolemStateHandler {
     @Override
     public void onEnter(GolemStateMachine machine, ServerLevel level, CopperGolem golem, long gameTime) {
         machine.markFleeStart(gameTime);
+        CourageScheduler.onFleeStart(golem, gameTime);
         CourageService.addBaseCourage(golem, -CourageTuning.FLEE_COURAGE_PENALTY);
         golem.addEffect(new MobEffectInstance(MobEffects.SPEED, SPEED_TICKS, 1));
         machine.host().stopAllWork(level, golem, gameTime);
@@ -34,6 +37,8 @@ public final class FleeStartState implements GolemStateHandler {
         golem.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
         golem.clearOpenedChestPos();
         golem.setState(CopperGolemState.IDLE);
+        machine.markAttackDamageDirty();
+        CourageService.refresh(golem, CourageRefreshReason.FLEE_INTERVAL, machine.alertCandidate());
         boolean lowHealth = golem.getHealth() <= golem.getMaxHealth() * 0.25F;
         GolemState next = lowHealth && machine.canPlayDead(gameTime)
                 ? GolemState.FLEE_PLAY_DEAD

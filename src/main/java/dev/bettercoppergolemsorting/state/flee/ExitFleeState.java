@@ -1,5 +1,7 @@
 package dev.bettercoppergolemsorting.state.flee;
 
+import dev.bettercoppergolemsorting.courage.CourageScheduler;
+import dev.bettercoppergolemsorting.courage.CourageTuning;
 import dev.bettercoppergolemsorting.courage.EnemyThreat;
 import dev.bettercoppergolemsorting.courage.ThreatScanner;
 import dev.bettercoppergolemsorting.courage.ThreatSnapshot;
@@ -17,6 +19,12 @@ public final class ExitFleeState implements GolemStateHandler {
         machine.host().stopAllWork(level, golem, gameTime);
         ThreatSnapshot snapshot = ThreatScanner.scan(level, golem, machine.alertCandidate());
         EnemyThreat primary = snapshot.primary();
+        if (primary != null && machine.fleeElapsed(gameTime) < CourageTuning.FLEE_MIN_TICKS) {
+            machine.setCombatTarget(primary.entity());
+            machine.transitionTo(GolemState.FLEE_RETREAT, level, golem, gameTime);
+            return;
+        }
+        CourageScheduler.clear(golem);
         if (primary != null) {
             machine.setCombatTarget(primary.entity());
             machine.setAlertCandidate(primary.entity());

@@ -45,9 +45,13 @@ public final class AlertState implements GolemStateHandler {
             return;
         }
         machine.setAlertCandidate(candidate);
+        CourageService.refresh(golem, dev.bettercoppergolemsorting.courage.CourageRefreshReason.ALERT, candidate);
         CourageResult courage = CourageService.result(golem, candidate);
+        float threshold = machine.previousState() == GolemState.EXIT_FLEE
+                ? CourageTuning.COMBAT_REENTER
+                : CourageTuning.COMBAT_ENTER;
         machine.transitionTo(
-                courage.combatCourage() >= CourageTuning.COMBAT_ENTER
+                courage.combatCourage() >= threshold
                         ? GolemState.COMBAT
                         : GolemState.FLEE_START,
                 level,

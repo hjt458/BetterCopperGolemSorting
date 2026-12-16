@@ -1,18 +1,26 @@
 package dev.bettercoppergolemsorting.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import dev.bettercoppergolemsorting.SortingConfig;
 import dev.bettercoppergolemsorting.courage.CourageData;
 import dev.bettercoppergolemsorting.courage.CourageResult;
 import dev.bettercoppergolemsorting.courage.CourageService;
+import dev.bettercoppergolemsorting.debug.DebugProbe;
 import dev.bettercoppergolemsorting.rule.AutoTabRules;
 import dev.bettercoppergolemsorting.rule.SortingRule;
 import dev.bettercoppergolemsorting.sort.StrategyMatcher;
+import dev.bettercoppergolemsorting.state.GolemState;
+import dev.bettercoppergolemsorting.state.GolemStateBehavior;
+import dev.bettercoppergolemsorting.state.GolemStateMachine;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -24,7 +32,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -70,7 +77,100 @@ public final class SortingCommand {
                                         .executes(context -> reportBlock(
                                                 context.getSource(),
                                                 BlockPosArgument.getLoadedBlockPos(context, "pos"))))))
-                .then(courageCommand());
+                .then(courageCommand())
+                .then(stateCommand())
+                .then(Commands.literal("force")
+                        .then(Commands.argument("state", StringArgumentType.word())
+                                .executes(context -> forceState(
+                                        context.getSource(),
+                                        StringArgumentType.getString(context, "state")))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> stateCommand() {
+        return Commands.literal("state").executes(context -> showState(context.getSource()));
+    }
+
+    private static int showState(CommandSourceStack source) {
+        if (!SortingConfig.debug()) {
+            source.sendFailure(Component.literal("Set debug_logging = true to inspect state."));
+            return 0;
+        }
+        CopperGolem golem = nearestGolem(source);
+        if (golem == null) {
+            source.sendFailure(Component.literal("No copper golem within 16 blocks."));
+            return 0;
+        }
+        GolemStateMachine machine = activeMachine(golem);
+        if (machine == null) {
+            source.sendFailure(Component.literal("Golem has no active state machine."));
+            return 0;
+        }
+        String phase = "-";
+        try {
+            Object handler = DebugProbe.invoke(machine, "handler", machine.state());
+            Object value = DebugProbe.field(handler, "phase");
+            phase = String.valueOf(value);
+        } catch (RuntimeException ignored) {
+            // The current state has no phase field.
+        }
+        GolemState state = machine.state();
+        String phaseText = phase;
+        source.sendSuccess(
+                () -> Component.literal(String.format(
+                        Locale.ROOT,
+                        "State %s prev=%s ticks=%d phase=%s target=%s weapon=%s",
+                        state,
+                        machine.previousState(),
+                        machine.ticksInState(source.getLevel().getGameTime()),
+                        phaseText,
+                        machine.combatTarget() == null
+                                ? "-"
+                                : machine.combatTarget().getType().toShortString(),
+                        machine.weaponSource() == null ? "-" : machine.weaponSource().containerPos())),
+                false);
+        return 1;
+    }
+
+    private static int forceState(CommandSourceStack source, String name) {
+        if (!SortingConfig.debug()) {
+            source.sendFailure(Component.literal("Set debug_logging = true to force a state."));
+            return 0;
+        }
+        CopperGolem golem = nearestGolem(source);
+        if (golem == null) {
+            source.sendFailure(Component.literal("No copper golem within 16 blocks."));
+            return 0;
+        }
+        GolemStateMachine machine = activeMachine(golem);
+        if (machine == null) {
+            source.sendFailure(Component.literal("Golem has no active state machine."));
+            return 0;
+        }
+        GolemState next;
+        try {
+            next = GolemState.valueOf(name.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            source.sendFailure(Component.literal("Unknown state: " + name));
+            return 0;
+        }
+        DebugProbe.invoke(
+                machine,
+                "transitionTo",
+                next,
+                source.getLevel(),
+                golem,
+                source.getLevel().getGameTime());
+        source.sendSuccess(
+                () -> Component.literal("Forced state " + machine.state() + " for " + golem.getUUID()),
+                false);
+        return 1;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static GolemStateMachine activeMachine(CopperGolem golem) {
+        Map<UUID, GolemStateMachine> machines =
+                DebugProbe.fieldOf(GolemStateBehavior.class, "ACTIVE_MACHINES");
+        return machines.get(golem.getUUID());
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> courageCommand() {
@@ -135,8 +235,7 @@ public final class SortingCommand {
     }
 
     private static double attackDamage(CopperGolem golem) {
-        var attribute = golem.getAttribute(Attributes.ATTACK_DAMAGE);
-        return attribute == null ? 1.0D : attribute.getValue();
+        return GolemStateBehavior.attackDamage(golem);
     }
 
     private static CopperGolem nearestGolem(CommandSourceStack source) {

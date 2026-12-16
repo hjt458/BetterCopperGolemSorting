@@ -125,6 +125,24 @@ public final class GolemStateBehavior extends Behavior<CopperGolem> implements G
         return machine == null ? null : machine.state();
     }
 
+    /** Effective attack damage through the state machine's cache, or the vanilla attribute outside it. */
+    public static float attackDamage(CopperGolem golem) {
+        GolemStateMachine machine = ACTIVE_MACHINES.get(golem.getUUID());
+        if (machine != null) {
+            return machine.attackDamage(golem);
+        }
+        var attribute = golem.getAttribute(
+                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        return attribute == null ? 1.0F : (float) attribute.getValue();
+    }
+
+    public static void markAttackDamageDirty(CopperGolem golem) {
+        GolemStateMachine machine = ACTIVE_MACHINES.get(golem.getUUID());
+        if (machine != null) {
+            machine.markAttackDamageDirty();
+        }
+    }
+
     public static boolean isCombatLocked(CopperGolem golem) {
         GolemStateMachine machine = ACTIVE_MACHINES.get(golem.getUUID());
         if (machine == null) {

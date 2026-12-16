@@ -31,6 +31,8 @@ public final class BetterCopperGolemSorting {
         container.registerConfig(ModConfig.Type.LOCAL, SortingConfig.SPEC);
         CourageAttachment.ATTACHMENTS.register(modBus);
         NeoForge.EVENT_BUS.addListener(CourageEvents::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(CourageEvents::onEntityLeave);
+        NeoForge.EVENT_BUS.addListener(CourageEvents::onLivingDeath);
         NeoForge.EVENT_BUS.addListener(BetterCopperGolemSorting::onAddServerReloadListeners);
         NeoForge.EVENT_BUS.addListener(BetterCopperGolemSorting::onRegisterCommands);
     }

@@ -42,6 +42,8 @@ public final class GolemStateMachine {
     private boolean retreatedSincePlayDead = true;
     private int retreatMinTicks;
     private long fleeStartedAt = -1L;
+    private float currentAttackDamage = Float.NaN;
+    private boolean attackDamageDirty = true;
 
     public GolemStateMachine(GolemStateHost host) {
         this.host = host;
@@ -63,6 +65,7 @@ public final class GolemStateMachine {
         }
         running = true;
         stateEnteredAt = gameTime;
+        attackDamageDirty = true;
         syncState(golem, state);
         handler(state).onEnter(this, level, golem, gameTime);
     }
@@ -80,6 +83,7 @@ public final class GolemStateMachine {
         }
         handler(state).onExit(this, level, golem, gameTime);
         running = false;
+        attackDamageDirty = true;
         host.stopAllWork(level, golem, gameTime);
         syncState(golem, GolemState.IDLE);
     }
@@ -97,6 +101,7 @@ public final class GolemStateMachine {
         previousState = previous;
         state = next;
         stateEnteredAt = gameTime;
+        attackDamageDirty = true;
         syncState(golem, next);
         if (dev.bettercoppergolemsorting.SortingConfig.debug()) {
             BetterCopperGolemSorting.LOGGER.info(
@@ -212,6 +217,20 @@ public final class GolemStateMachine {
 
     public GolemStateHost host() {
         return host;
+    }
+
+    /** Cached effective attack damage; invalidated on state changes and equipment mutations. */
+    public float attackDamage(CopperGolem golem) {
+        if (attackDamageDirty || Float.isNaN(currentAttackDamage)) {
+            var attribute = golem.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+            currentAttackDamage = attribute == null ? 1.0F : (float) attribute.getValue();
+            attackDamageDirty = false;
+        }
+        return currentAttackDamage;
+    }
+
+    public void markAttackDamageDirty() {
+        attackDamageDirty = true;
     }
 
     private static void syncState(CopperGolem golem, GolemState state) {

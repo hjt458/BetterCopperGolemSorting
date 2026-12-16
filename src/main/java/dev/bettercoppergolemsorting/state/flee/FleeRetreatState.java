@@ -1,5 +1,8 @@
 package dev.bettercoppergolemsorting.state.flee;
 
+import dev.bettercoppergolemsorting.courage.CourageRefreshReason;
+import dev.bettercoppergolemsorting.courage.CourageScheduler;
+import dev.bettercoppergolemsorting.courage.CourageService;
 import dev.bettercoppergolemsorting.courage.CourageTuning;
 import dev.bettercoppergolemsorting.courage.EnemyThreat;
 import dev.bettercoppergolemsorting.courage.ThreatScanner;
@@ -42,6 +45,10 @@ public final class FleeRetreatState implements GolemStateHandler {
 
     @Override
     public void tick(GolemStateMachine machine, ServerLevel level, CopperGolem golem, long gameTime) {
+        CourageRefreshReason reason = CourageScheduler.pollFlee(golem, gameTime);
+        if (reason != null) {
+            CourageService.refresh(golem, reason, machine.combatTarget());
+        }
         if (machine.fleeElapsed(gameTime) >= CourageTuning.FLEE_MAX_TICKS) {
             machine.transitionTo(GolemState.EXIT_FLEE, level, golem, gameTime);
             return;

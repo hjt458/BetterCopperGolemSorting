@@ -23,6 +23,7 @@ src/main/java/dev/bettercoppergolemsorting/
 ├─ BetterCopperGolemSorting.java   入口/事件
 ├─ SortingConfig.java              NeoForge 配置
 ├─ command/                        /bettercoppergolemsorting 命令（strategies/courage）
+├─ debug/                          DebugProbe 反射调试探针（仅 debug_logging=true 可用）
 ├─ courage/                        3b 勇气数据/attachment/A/B/C 计算/威胁/环境/服务
 ├─ event/                          CourageEvents（铜傀儡出生初始化）
 ├─ mixin/                          服务端 AI/搬运 + 客户端模型补丁
@@ -41,14 +42,18 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 | 路径 | 职责 | 关键入口/符号 |
 | --- | --- | --- |
 | `courage/CourageData.java` | 持久勇气数据（base/killGrowth/threatSensitivity），codec + 高斯初始 | `CODEC`、`DEFAULT`、`initial`、`withBaseCourage` |
-| `courage/CourageService.java` | 勇气唯一入口：读/写/加 base、计算 result | `get`、`set`、`addBaseCourage`、`result` |
+| `courage/CourageService.java` | 勇气唯一入口：读/写/加 base、击杀成长、惰性刷新与结果缓存 | `get`、`set`、`addBaseCourage`、`addKillGrowth`、`refresh`、`result` |
+| `courage/CourageModel.java` | 每傀儡运行时勇气输入与缓存结果，不持久化 | `inputs`、`candidate`、`update`、`result` |
+| `courage/CourageRefreshReason.java` | 勇气刷新触发原因枚举 | `ALERT`、`FLEE_INTERVAL`、`HALF_HEALTH`、`PRIMARY_FINISHABLE`、`PRIMARY_LOST`、`DEBUG` |
+| `courage/CourageScheduler.java` | 战斗/逃跑刷新时机与半血/可补刀武装状态 | `onCombatStart`、`onFleeStart`、`pollCombat`、`pollFlee` |
 | `courage/DefaultCourageCalculator.java` | 3b-2 完整 A/B/C、五阶段 | `calculate` |
 | `courage/ThreatScanner.java` | 半径 20 主/次威胁扫描，primary 优先 alertCandidate | `scan` |
 | `courage/EnvironmentCourage.java` | 维度/群系/天气/时间/16 格友军环境值 | `compute` |
 | `courage/CourageCollector.java` | 采集 data/health/damage/threat/environment | `collect` |
 | `courage/CourageAttachment.java` | NeoForge attachment 注册 | `ATTACHMENTS`、`COURAGE` |
-| `event/CourageEvents.java` | 服务端实体加入时初始化勇气 | `onEntityJoin` |
-| `command/SortingCommand.java` | strategies/courage 命令 | `courageCommand`、`show/set/addCourage` |
+| `event/CourageEvents.java` | 服务端实体加入初始化、离开清理、击杀成长 | `onEntityJoin`、`onEntityLeave`、`onLivingDeath` |
+| `command/SortingCommand.java` | strategies/courage/state/force 命令 | `courageCommand`、`stateCommand`、`forceState`、`show/set/addCourage` |
+| `debug/DebugProbe.java` | 按名读/写字段、按名调方法（沿父类链查找+缓存）；仅 `debug_logging=true` 可用，关闭时直接抛 `IllegalStateException` | `field`、`fieldOf`、`setField`、`invoke`、`invokeStatic`、`resolveField`、`resolveMethod` |
 | `event/ToolUseEvents.java` | 副手工具右键触发；战斗锁定期间拦截空手右键 | `onInteract` |
 | `mixin/TransportItemsMixin.java` | 替换目标选择、容器合法性、放下判定、放置实现 | `getTransportTarget`、`isWantedBlock`、`matchesLeavingItemsRequirement`、`putDownItem` |
 | `mixin/CopperGolemModelMixin.java` | 客户端：副手工具单手托举、COMBAT 主手单臂姿势与正弦挥动 | `setupAnim`、`poseHeldItemArmsIfStill`、`poseCombatArms` |
@@ -59,9 +64,11 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 | `state/GolemStateBehavior.java` | 3a/3b-2/3b-3/3b-4a 状态机唯一 Brain 行为；手动 tick transport/pickup；外层 ALERT 扫描；维护 active 表与 combat lock | `GolemStateMachine`、`tryStartSorting`、`tryStartPickup`、`AlertWatcher`、`isCombatLocked` |
 | `state/combat/CombatState.java` | 3b-4a 战斗阶段机：找武器→开箱取武器→靠近/攻击→无目标归还；无武器空手 | `onEnter`、`tick` |
 | `state/combat/WeaponItems.java` / `WeaponSource.java` | 武器判定、主手武器/工具识别、武器来源内存记录 | `WeaponItems`、`WeaponSource` |
-| `state/flee/FleeStartState.java` | 进入逃跑扣 0.04 勇气并转 RETREAT | `onEnter` |
-| `state/flee/FleeRetreatState.java` | 远离 12 格，400t 或目标失效退出 | `onEnter`、`tick` |
-| `state/flee/ExitFleeState.java` | 清导航/目标回 IDLE | `onEnter` |
+| `state/flee/FleeStartState.java` | 进入逃跑扣 0.04 勇气、丢主副手、清武器来源；≤25% 血进装死，否则撤退 | `onEnter` |
+| `state/flee/FleeRetreatState.java` | 8 方向 12–16 格远离，最多 3 次、总上限 400t，失败转装死/退出 | `onEnter`、`tick` |
+| `state/flee/FleePlayDeadState.java` | 静止 100t，挨打切撤退，威胁消失退出，不调用 `turnToStatue` | `onEnter`、`tick` |
+| `state/flee/ExitFleeState.java` | `FLEE_MIN_TICKS` 内不重进战斗；有威胁回 `ALERT`，否则清锁回 `IDLE` | `onEnter` |
+| `mixin/CopperGolemStatueBlockEntityMixin.java` | 雕像 `createStatue` 保存 `CourageData` 到 `CUSTOM_DATA.courage`，`removeStatue` 恢复 | `createStatue`、`removeStatue` |
 | `mixin/CopperGolemAttributesMixin.java` | 给铜傀儡补 `ATTACK_DAMAGE=1.0`，避免 `doHurtTarget` 崩溃 | `createAttributes` |
 | `state/alert/AlertWatcher.java` | 32 格/200t 外层、20 格/20t 内层，只认可达 Enemy | `tickOuter`、`findInner` |
 | `state/alert/AlertPathProbe.java` | 直接 PathFinder 探测，不写敌人导航 | `canReach` |
@@ -84,6 +91,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-4a：COMBAT 内按阶段找箱子武器、开箱取到主手、靠近攻击、无目标归还原箱；无武器空手战斗；主手非武器 cargo 进入战斗时丢脚下（策略 A，不自动收回）；战斗锁定期间空手右键不丢物品；`IdleState` 不把借来的武器送进 `DELIVERING`。
 - 3b-4b：状态机高层状态通过 `CombatStatePayload` 同步给跟踪玩家；客户端 COMBAT 显示主手单臂战斗姿势并用主手 swing 正弦挥动，FLEE_* 复用副手工具姿势；不改 `CopperGolemState`、不挂实体数据。
 - 3d：`FLEE_PLAY_DEAD` 100 tick 静止、挨打转撤退；`FLEE_RETREAT` 8 方向 12–16 格、最多 3 次、单轮 400 tick；`EXIT_FLEE` 有威胁回 `ALERT`、无威胁回 `IDLE`。
+- 3b-5 初步方案收口：勇气惰性采集/缓存（`CourageModel`/`CourageScheduler`，六个刷新触发），半血/可补刀/主目标丢失触发；击杀成长走 `killGrowth` 倍率；主目标失效后从 secondary 提升最高威胁；`COMBAT_MIN_ENGAGE_TICKS`/`COMBAT_LEAVE`/`COMBAT_REENTER`/`FLEE_MIN_TICKS` 已接入；雕像往返保存完整 `CourageData`；`/bcgs state`/`/bcgs force` 走 `DebugProbe` 反射。
 - 按数据包规则把物品分拣到指定容器，避免污染别的策略箱。
 - 空箱/混装箱视为未分类，先到先得；`protect_strategy_containers` 可只填已分类箱。
 - 自动把模组创造栏变成低优先级规则（`auto_modded_tabs`）。
@@ -91,6 +99,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 搬运冷却期（无目标）才捡地面掉落物，优先级低于分拣。
 - 拾取到物品或分拣中途停下时进入 `DELIVERING`；手里有物品不会直接回 `IDLE`，600 tick 仍找不到容器就丢下，并跳过自己丢的物品。
 - `/bettercoppergolemsorting` 查询规则/策略。
+- 调试期按名字反射读/写铜傀儡等对象的字段、调方法：`DebugProbe`，只有 `debug_logging = true` 才启用。
 
 ## 主流程
 1. `CopperGolem` 原版 transport 空手从铜箱取货。
@@ -108,6 +117,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 | 地面拾取 | `PickupGroundItems`、`CopperGolemAiMixin` | 只在 transport 冷却期工作，别和 transport 抢 |
 | 铜傀儡外观/动画 | `mixin/CopperGolemModelMixin`（client） | 只能进 `"client"` mixin 列表；不改 `CopperGolemState`；主手是货物/战斗武器，副手是工具 |
 | 配置项 | `SortingConfig` | 用户可调数值不要写死在逻辑里 |
+| 调试期读内部字段 | `debug/DebugProbe` | 仅 `debug_logging=true`；字符串按 Mojang 映射名，生产包混淆名不同，别放进正式逻辑 |
 
 ## 约定与坑
 - 服务端逻辑只在 `mixin`/`sort`/`rule`；客户端模型代码必须放 `"client"` mixin 列表，服务端不能加载客户端类。
@@ -125,6 +135,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-4a 已实机验证：铁剑箱 + 僵尸 `SORTING -> ALERT -> COMBAT -> IDLE`，无异常；cargo 策略 A 与战斗期空手右键拦截尚未单独验收，武器归还失败/保留日志未触发。
 - 3b-4b 已实机验证：`SORTING -> ALERT -> COMBAT`，payload 客户端无异常；主手战斗姿势可见；装死/命中特效未做。
 - 3d 已实机验证：`FLEE_PLAY_DEAD -> FLEE_RETREAT`（100+60 tick），威胁消失后 `EXIT_FLEE -> IDLE`；`AlertState` 返回状态修正为只允许正常状态，避免 `ALERT ↔ EXIT_FLEE` 循环。无异常；低血量/威胁触发的最后一轮场景未单独复测。
+- 3b-5 已实机验证：`/bcgs state` 输出 `State IDLE prev=SORTING ticks=... phase=- target=- weapon=-`；`/bcgs force SORTING` 成功；`/bcgs courage` 正常输出五段勇气；低血量/战斗/逃跑与缓存刷新仍需补一轮集成验收；雕像往返与击杀成长尚未单独在游戏内验收。
 
 ## 指纹
 `9e28380`（功能分支 `26.3-feature-state-machine`；3a-3b-4b-3d：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还 + 客户端战斗姿势同步 + 装死/撤退；分支起点 `45498e8`，主线 `26.3-main@ab14777`）

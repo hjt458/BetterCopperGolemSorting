@@ -2,14 +2,22 @@ package dev.bettercoppergolemsorting.state.combat;
 
 import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
 import dev.bettercoppergolemsorting.SortingConfig;
+import dev.bettercoppergolemsorting.courage.CourageRefreshReason;
+import dev.bettercoppergolemsorting.courage.CourageResult;
+import dev.bettercoppergolemsorting.courage.CourageScheduler;
+import dev.bettercoppergolemsorting.courage.CourageService;
+import dev.bettercoppergolemsorting.courage.CourageTuning;
+import dev.bettercoppergolemsorting.courage.DefaultCourageCalculator;
 import dev.bettercoppergolemsorting.courage.EnemyThreat;
 import dev.bettercoppergolemsorting.courage.ThreatScanner;
 import dev.bettercoppergolemsorting.courage.ThreatSnapshot;
 import dev.bettercoppergolemsorting.sort.TargetFinder;
 import dev.bettercoppergolemsorting.state.GolemState;
+import dev.bettercoppergolemsorting.state.GolemStateBehavior;
 import dev.bettercoppergolemsorting.state.GolemStateHandler;
 import dev.bettercoppergolemsorting.state.GolemStateMachine;
 import dev.bettercoppergolemsorting.state.alert.AlertPathProbe;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -79,6 +87,7 @@ public final class CombatState implements GolemStateHandler {
         golem.addEffect(new MobEffectInstance(MobEffects.STRENGTH, STRENGTH_TICKS, 1));
         machine.setCombatTarget(target);
         machine.setNextAttackTick(gameTime);
+        CourageScheduler.onCombatStart(golem, target, gameTime);
 
         if (machine.weaponSource() != null && !machine.hasBorrowedWeapon(golem)) {
             machine.setWeaponSource(null);
@@ -104,11 +113,26 @@ public final class CombatState implements GolemStateHandler {
         if (!isValidTarget(golem, target)) {
             target = primaryTarget(machine, level, golem);
             if (target == null) {
+                CourageService.refresh(golem, CourageRefreshReason.PRIMARY_LOST, null);
                 startReturnOrIdle(machine, level, golem, gameTime);
                 return;
             }
             machine.setCombatTarget(target);
+            machine.setAlertCandidate(target);
             machine.setNextAttackTick(gameTime);
+            CourageService.refresh(golem, CourageRefreshReason.PRIMARY_LOST, target);
+            CourageScheduler.onCombatStart(golem, target, gameTime);
+        }
+
+        CourageRefreshReason refresh = CourageScheduler.pollCombat(golem, target, gameTime);
+        if (refresh != null) {
+            CourageService.refresh(golem, refresh, target);
+        }
+        CourageResult courage = CourageService.result(golem, target);
+        if (machine.ticksInState(gameTime) >= CourageTuning.COMBAT_MIN_ENGAGE_TICKS
+                && courage.combatCourage() <= CourageTuning.COMBAT_LEAVE) {
+            machine.transitionTo(GolemState.FLEE_START, level, golem, gameTime);
+            return;
         }
 
         switch (phase) {
@@ -227,6 +251,7 @@ public final class CombatState implements GolemStateHandler {
             dropMainHand(level, golem);
         }
         golem.setItemSlot(EquipmentSlot.MAINHAND, taken);
+        machine.markAttackDamageDirty();
         machine.setWeaponSource(new WeaponSource(source.containerPos(), slot, taken));
         closeWeaponContainer(level, golem);
         golem.setState(CopperGolemState.IDLE);
@@ -257,6 +282,7 @@ public final class CombatState implements GolemStateHandler {
         if (gameTime >= machine.nextAttackTick()) {
             golem.doHurtTarget(level, target);
             golem.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+            machine.markAttackDamageDirty();
             machine.setNextAttackTick(gameTime + ATTACK_INTERVAL_TICKS);
         }
     }
@@ -309,6 +335,7 @@ public final class CombatState implements GolemStateHandler {
         container.setItem(returnSlot, golem.getMainHandItem().copy());
         container.setChanged();
         golem.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        machine.markAttackDamageDirty();
         machine.setWeaponSource(null);
         machine.clearCarrying();
         golem.setState(CopperGolemState.IDLE);
@@ -402,6 +429,7 @@ public final class CombatState implements GolemStateHandler {
             return;
         }
         golem.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        GolemStateBehavior.markAttackDamageDirty(golem);
         ItemEntity dropped = golem.spawnAtLocation(level, stack);
         if (dropped != null) {
             dropped.setThrower(golem);
@@ -420,6 +448,13 @@ public final class CombatState implements GolemStateHandler {
             GolemStateMachine machine, ServerLevel level, CopperGolem golem) {
         ThreatSnapshot snapshot = ThreatScanner.scan(level, golem, machine.alertCandidate());
         EnemyThreat primary = snapshot.primary();
+        if (primary == null) {
+            float sensitivity = CourageService.get(golem).threatSensitivity();
+            primary = snapshot.secondary().stream()
+                    .max(Comparator.comparingDouble(
+                            enemy -> DefaultCourageCalculator.threatValue(enemy, sensitivity)))
+                    .orElse(null);
+        }
         return primary == null ? null : primary.entity();
     }
 
