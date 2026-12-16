@@ -125,4 +125,4 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-4b 已实机验证：`SORTING -> ALERT -> COMBAT`，payload 客户端无异常；主手战斗姿势可见；装死/命中特效未做。
 
 ## 指纹
-`a862166`（功能分支 `26.3-feature-state-machine`；3a-3b-4b：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还 + 客户端战斗姿势同步；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
+`552953f`（功能分支 `26.3-feature-state-machine`；3a-3b-4b：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还 + 客户端战斗姿势同步；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
