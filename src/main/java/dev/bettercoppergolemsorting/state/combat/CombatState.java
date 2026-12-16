@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -282,6 +283,16 @@ public final class CombatState implements GolemStateHandler {
         if (gameTime >= machine.nextAttackTick()) {
             golem.doHurtTarget(level, target);
             golem.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+            level.sendParticles(
+                    ParticleTypes.CRIT,
+                    target.getX(),
+                    target.getY(0.6D),
+                    target.getZ(),
+                    8,
+                    0.25D,
+                    0.25D,
+                    0.25D,
+                    0.05D);
             machine.markAttackDamageDirty();
             machine.setNextAttackTick(gameTime + ATTACK_INTERVAL_TICKS);
         }

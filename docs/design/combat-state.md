@@ -965,7 +965,7 @@ combat/
 - 逃跑阈值：`AlertState` 在 `EXIT_FLEE` 返回时用 `COMBAT_REENTER=-0.45`，否则 `COMBAT_ENTER=-0.55`；`EXIT_FLEE` 在回到 `ALERT` 前检查 `FLEE_MIN_TICKS=100`，不足则继续 `FLEE_RETREAT`；`COMBAT_MIN_ENGAGE_TICKS=60` 限制刚进战斗就因勇气下降逃跑；`FLEE_MAX_TICKS=400` 统计整轮逃跑。
 - 雕像往返：`CopperGolemStatueBlockEntityMixin` 在 `createStatue` 后用 `CourageData.CODEC` 写入方块实体 `CUSTOM_DATA` 的 `courage` 键，在 `removeStatue` 返回后解码并 `CourageService.set`；保留 `killGrowth/threatSensitivity/version`。
 - 调试：`SortingCommand` 新增 `/bcgs state` 与 `/bcgs force <state>`（需 `debug_logging=true`）；`DebugProbe` 读取 `GolemStateBehavior.ACTIVE_MACHINES`、handler 的 `phase`，并反射调用 `transitionTo`。`attackDamage` 统一走 `GolemStateBehavior.attackDamage` 缓存。
-- 已完成 `./gradlew build`（代码与文档同步后最终指纹 `4973829` 的后续文档提交）；待实机验收：3c 命中帧/粒子/音效/工具伤害差异、雕像往返与击杀成长、3b-5 的半血/可补刀/主目标丢失/400t 刷新完整场景。
+- 已完成 `./gradlew build`；待实机验收：雕像往返与击杀成长、3b-5 的半血/可补刀/主目标丢失/400t 刷新完整场景、3c 粒子/命中帧表现。
 
 ### 3b 战斗任务
 
@@ -974,10 +974,14 @@ combat/
 - `CourageCollector` 接 `ThreatScanner` + 环境/友军采集；`DefaultCourageCalculator` 接完整 A/B/C；
 - 接击杀成长：`LivingDeathEvent` + `killGrowth` 倍率，不存 `killCount`；击杀事件只 invalidate，不扫描；主目标丢失由 `PRIMARY_LOST` 触发一次重算。
 
-### 3c 伤害与表现
+### 3c 伤害与表现（基础项已实现）
 
-- `currentAttackDamage`、命中帧、冷却、工具伤害差异；
-- 音效/粒子/客户端动画。
+- `currentAttackDamage` 缓存：`GolemStateBehavior.attackDamage` / `GolemStateMachine.attackDamage` 在状态切换、拿/还/丢武器和攻击后失效；
+- 工具伤害差异：沿用 `Mob.doHurtTarget`，按主手物品属性与附魔结算；空手为 1.0；
+- 冷却：每 20 tick 一次，命中时主手 `swing`；
+- 音效：沿用 `doHurtTarget` 的受击/攻击音效；命中时补充 `ParticleTypes.CRIT` 粒子；
+- 客户端动画：3b-4b 的 COMBAT 姿态与正弦挥动；
+- 仍未做：独立命中帧延迟、按武器定制的粒子/音效表。
 
 ### 3d 逃跑（已实现）
 
@@ -1045,4 +1049,4 @@ combat/
 | 逃跑丢弃 | 只丢主手/副手；借来的武器直接丢，不还箱子 |
 | 群体协同 | 暂不做 |
 | 雕像物品放置组件传递 | 已实现 `CourageData` 写入 `CUSTOM_DATA` 的 `courage` 键，`removeStatue` 后恢复；尚需专门实机验收 |
-| 1.0 初步方案收口 | `CourageModel`/`CourageScheduler`/击杀成长/主目标提升/阈值/雕像/调试命令已接入；3c 命中帧/音效/粒子与专门实机验收待补 |
+| 1.0 初步方案收口 | `CourageModel`/`CourageScheduler`/击杀成长/主目标提升/阈值/雕像/调试命令已接入；3c 基础表现（缓存/冷却/工具伤害/音效/命中粒子/客户端挥动）已接入；独立命中帧延迟与专门实机验收待补 |
