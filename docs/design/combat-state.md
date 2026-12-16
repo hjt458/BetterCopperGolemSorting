@@ -1,6 +1,6 @@
 # 铜傀儡状态机 · 分拣/预警/战斗整体方案
 
-> 状态：3a/3b-1/3b-2/3b-3 已实现；3b-4a 武器搜索/战斗/归还已实现，3b-4b 及客户端战斗动画待做
+> 状态：3a/3b-1/3b-2/3b-3 已实现；3b-4a 武器搜索/战斗/归还已实现，3b-4b 客户端战斗姿势/挥动已实现（装死仍占位）
 > 适用：Minecraft 26.3 / NeoForge 26.3.0.76 / Better Copper Golem Sorting  
 > 主线：`26.3-main`（当前 `ab14777`，第 2 档已合入，未发布）  
 > 功能分支：`26.3-feature-state-machine`，从 `26.3-main` 拉出  
@@ -232,7 +232,7 @@ DONE
 - `TAKE_WEAPON`：打开容器、取出工具、记录 `WeaponSource(containerPos, slot, originalStack)`。
 - `FIND_TARGET`：选当前威胁或新目标；主目标丢失时先触发 `PRIMARY_LOST` 刷新，有 `secondary` 就提升为新主目标继续；`primary`/`secondary` 都空则 `RETURN_WEAPON -> DONE -> IDLE`。
 - `APPROACH`：走向目标，进入攻击距离后切 `ATTACK`。
-- `ATTACK`：面向目标、调用原版 `doHurtTarget` 并 `swing(MAIN_HAND)`，每 20 tick 一次；3b-4a 暂未实现 §9.1 的客户端专用战斗姿势/正弦曲线；目标失效回 `FIND_TARGET`，没有其他敌人再 `RETURN_WEAPON`。
+- `ATTACK`：面向目标、调用原版 `doHurtTarget` 并 `swing(MAIN_HAND)`，每 20 tick 一次；3b-4b 按服务端同步的高层状态在客户端应用战斗/逃跑姿势与主手正弦挥动；目标失效回 `FIND_TARGET`，没有其他敌人再 `RETURN_WEAPON`。
 - `RETURN_WEAPON`：优先回原容器原槽位，其次空槽；容器没了就保留在主手并记日志。返回前先把主手恢复成进入战斗前的 cargo（寄存策略待定）。
 - `DONE`：回 `COMBAT` 重新判定，或退出战斗。
 
@@ -940,10 +940,18 @@ combat/
 - 3b-4a 不做：客户端战斗姿势/专用挥动动画、`FLEE_PLAY_DEAD`、跨读档武器来源恢复、把 cargo 收回主手；`currentAttackDamage` 缓存仍未实现，勇气 B 直接读 `Attributes.ATTACK_DAMAGE`；
 - 实测：`SORTING -> ALERT -> COMBAT -> IDLE`（铁剑箱 + 僵尸；无“归还失败/保留武器”日志）；构建通过。cargo A 与空手右键拦截尚未在游戏内单独验收。
 
+### 3b-4b 客户端战斗姿势与挥动（已实现）
+
+- 状态同步改用自定义 payload：`CombatStatePayload(entityId, stateOrdinal)` 在 `GolemStateMachine.start/transitionTo/stop` 时通过 `PacketDistributor.sendToPlayersTrackingEntity` 发给跟踪玩家；`CombatStateClient` 缓存实体 id → `GolemState`（`IDLE` 时移除），`CopperGolemRendererMixin` 每帧读取并写入 `CombatRenderState`。
+- 不把 mod 数据挂到 `CopperGolem` 上：`CopperGolem` 的静态初始化若被 mixin 触碰会在启动期触发 `ExceptionInInitializerError`，因此不新增 `GolemStateSync` 接口或实体数据 serializer；`GolemState` 也不再加客户端同步值。
+- 客户端渲染 `CopperGolemModelMixin` 读取 `CombatRenderState`：`COMBAT` 使用主手单臂抬起的战斗姿势，主手 `swingAnimation` 驱动 `sin(progress*PI)` 挥动（覆盖原版关键帧）；`IDLE` 保留副手工具单臂托举；`FLEE_START/FLEE_RETREAT/FLEE_PLAY_DEAD/EXIT_FLEE` 复用副手工具抬起姿势（不新增 `COMBAT_ARMED` 或客户端 `AnimationState`）。
+- 3b-4b 不做：新的战斗动画定义、命中帧/粒子/音效、把武器搜索/装死逻辑扩展到客户端；`FLEE_PLAY_DEAD` 仍占位。
+- 实测：服务端 `IDLE -> SORTING -> ALERT -> COMBAT`；客户端 payload 无异常，主手战斗姿势可见。构建通过。
+
 ### 3b 战斗任务
 
 - `FIND_WEAPON/GO_TO_WEAPON/TAKE_WEAPON/APPROACH/ATTACK/RETURN_WEAPON` 已由 3b-4a 实现；`FIND_TARGET` 简化为 `COMBAT.tick` 内的目标校验/重选，不单独设阶段；
-- 3b-4a 已用原版 `doHurtTarget` 结算伤害与耐久；客户端专用战斗动画仍属 3b-4b；
+- 3b-4a 已用原版 `doHurtTarget` 结算伤害与耐久；3b-4b 已实现客户端专用战斗姿势/挥动（自定义 payload 同步，不改实体数据）；
 - `CourageCollector` 接 `ThreatScanner` + 环境/友军采集；`DefaultCourageCalculator` 接完整 A/B/C；
 - 接击杀成长：`LivingDeathEvent` + `killGrowth` 倍率，不存 `killCount`；击杀事件只 invalidate，不扫描；主目标丢失由 `PRIMARY_LOST` 触发一次重算。
 
@@ -1012,7 +1020,7 @@ combat/
 | 战斗交互拦截 | 3b-4a：`ToolUseEvents` 在 `isCombatLocked` 时取消空手右键 |
 | 3b-4a 实测 | 铁剑箱 + 僵尸：`SORTING -> ALERT -> COMBAT -> IDLE`；cargo A 与右键拦截未单独验收 |
 | 耐久 | 3a 正常消耗（`doHurtTarget` 调 `weaponItem.hurtEnemy`） |
-| 客户端同步 | 3a 不做；3b-4a 仍不做 |
+| 客户端同步 | 3a/3b-4a 不做；3b-4b 用 `CombatStatePayload` 同步高层状态（仅跟踪玩家的客户端缓存），不把数据挂到实体 |
 | 目标选择 | 只认 `primary`；`secondary` 只算勇气；`primary` 失效/40t 不可达才从 `secondary` 提升 |
 | 玩家 | 永远不是战斗目标；玩家打铜傀儡也不进 `ALERT`/`COMBAT`，原版 `AnimalPanic` 可能单独触发 |
 | 逃跑丢弃 | 只丢主手/副手；借来的武器直接丢，不还箱子 |

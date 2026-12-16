@@ -1,11 +1,14 @@
 package dev.bettercoppergolemsorting.mixin;
 
+import dev.bettercoppergolemsorting.client.CombatRenderState;
 import dev.bettercoppergolemsorting.client.ToolUseRenderState;
+import dev.bettercoppergolemsorting.state.GolemState;
 import net.minecraft.client.animation.KeyframeAnimation;
 import net.minecraft.client.model.animal.golem.CopperGolemModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.state.CopperGolemRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.animal.golem.CopperGolemState;
 import org.spongepowered.asm.mixin.Final;
@@ -42,6 +45,9 @@ public abstract class CopperGolemModelMixin {
     @Unique
     private boolean bettercoppergolemsorting$offhandToolPose;
 
+    @Unique
+    private boolean bettercoppergolemsorting$combatPose;
+
     /**
      * Captures the pose decision once per frame. Only IDLE is eligible: during GETTING/DROPPING,
      * {@code translateToHand} uses its scaled interaction transform, and forcing a one-hand pose there
@@ -56,6 +62,12 @@ public abstract class CopperGolemModelMixin {
                 .isEmpty();
         this.bettercoppergolemsorting$offhandToolPose =
                 state.copperGolemState == CopperGolemState.IDLE && mainHandEmpty && offHandFilled;
+
+        GolemState combatState = state instanceof CombatRenderState combat
+                ? combat.bettercoppergolemsorting$getCombatState()
+                : GolemState.IDLE;
+        this.bettercoppergolemsorting$combatPose =
+                combatState == GolemState.COMBAT && !mainHandEmpty;
     }
 
     /**
@@ -70,11 +82,15 @@ public abstract class CopperGolemModelMixin {
                     target = "Lnet/minecraft/client/model/animal/golem/CopperGolemModel;poseHeldItemArmsIfStill()V",
                     shift = At.Shift.AFTER))
     private void bettercoppergolemsorting$afterHeldItemPose(CopperGolemRenderState state, CallbackInfo ci) {
-        if (!this.bettercoppergolemsorting$offhandToolPose) {
+        if (this.bettercoppergolemsorting$offhandToolPose) {
+            this.walkAnimation.applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.0F, 2.5F);
+            this.bettercoppergolemsorting$poseOffhandToolArm(state);
             return;
         }
-        this.walkAnimation.applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.0F, 2.5F);
-        this.bettercoppergolemsorting$poseOffhandToolArm(state);
+        if (this.bettercoppergolemsorting$combatPose) {
+            this.walkAnimation.applyWalk(state.walkAnimationPos, state.walkAnimationSpeed, 2.0F, 2.5F);
+            this.bettercoppergolemsorting$poseMainHandArm(state);
+        }
     }
 
     /**
@@ -83,20 +99,45 @@ public abstract class CopperGolemModelMixin {
      */
     @Inject(method = "setupAnim", at = @At("TAIL"))
     private void bettercoppergolemsorting$afterSetupAnim(CopperGolemRenderState state, CallbackInfo ci) {
-        if (!this.bettercoppergolemsorting$offhandToolPose) {
+        if (this.bettercoppergolemsorting$offhandToolPose) {
+            ToolUseRenderState toolUse = (ToolUseRenderState) state;
+            this.bettercoppergolemsorting$poseOffhandToolArm(state);
+            float progress = toolUse.bettercoppergolemsorting$getToolUseProgress();
+            if (progress <= 0.0F) {
+                return;
+            }
+
+            boolean mainArmRight = state.mainArm == HumanoidArm.RIGHT;
+            ModelPart offhandArm = mainArmRight ? this.leftArm : this.rightArm;
+            offhandArm.xRot = -0.95F - Mth.sin(progress * Mth.PI) * 0.35F;
             return;
         }
 
-        ToolUseRenderState toolUse = (ToolUseRenderState) state;
-        this.bettercoppergolemsorting$poseOffhandToolArm(state);
-        float progress = toolUse.bettercoppergolemsorting$getToolUseProgress();
-        if (progress <= 0.0F) {
-            return;
+        if (this.bettercoppergolemsorting$combatPose) {
+            this.bettercoppergolemsorting$poseMainHandArm(state);
+            this.bettercoppergolemsorting$applyCombatSwing(state);
         }
+    }
 
+    @Unique
+    private void bettercoppergolemsorting$poseMainHandArm(CopperGolemRenderState state) {
         boolean mainArmRight = state.mainArm == HumanoidArm.RIGHT;
-        ModelPart offhandArm = mainArmRight ? this.leftArm : this.rightArm;
-        offhandArm.xRot = -0.95F - Mth.sin(progress * Mth.PI) * 0.35F;
+        ModelPart mainArm = mainArmRight ? this.rightArm : this.leftArm;
+        mainArm.xRot = -0.95F;
+        mainArm.yRot = mainArmRight ? -0.12F : 0.12F;
+        mainArm.zRot = mainArmRight ? -0.06F : 0.06F;
+    }
+
+    @Unique
+    private void bettercoppergolemsorting$applyCombatSwing(CopperGolemRenderState state) {
+        if (state.currentSwing == null
+                || state.currentSwing.hand() != InteractionHand.MAIN_HAND
+                || state.swingAnimation <= 0.0F) {
+            return;
+        }
+        boolean mainArmRight = state.mainArm == HumanoidArm.RIGHT;
+        ModelPart mainArm = mainArmRight ? this.rightArm : this.leftArm;
+        mainArm.xRot = -0.95F + Mth.sin(state.swingAnimation * Mth.PI) * 0.75F;
     }
 
     @Unique

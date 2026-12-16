@@ -1,5 +1,7 @@
 package dev.bettercoppergolemsorting.mixin;
 
+import dev.bettercoppergolemsorting.client.CombatRenderState;
+import dev.bettercoppergolemsorting.client.CombatStateClient;
 import dev.bettercoppergolemsorting.client.ToolUseClient;
 import dev.bettercoppergolemsorting.client.ToolUseRenderState;
 import net.minecraft.client.renderer.entity.CopperGolemRenderer;
@@ -24,5 +26,7 @@ public abstract class CopperGolemRendererMixin {
         renderState.bettercoppergolemsorting$setToolUseTicks(ticks);
         renderState.bettercoppergolemsorting$setToolUseProgress(
                 ToolUseClient.progressFor(entity, state.ageInTicks));
+        ((CombatRenderState) state)
+                .bettercoppergolemsorting$setCombatState(CombatStateClient.stateFor(entity));
     }
 }

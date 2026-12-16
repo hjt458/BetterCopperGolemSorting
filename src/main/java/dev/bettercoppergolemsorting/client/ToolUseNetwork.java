@@ -1,6 +1,7 @@
 package dev.bettercoppergolemsorting.client;
 
 import dev.bettercoppergolemsorting.BetterCopperGolemSorting;
+import dev.bettercoppergolemsorting.network.CombatStatePayload;
 import dev.bettercoppergolemsorting.network.ToolUsePayload;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -20,5 +21,7 @@ public final class ToolUseNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToClient(
                 ToolUsePayload.TYPE, ToolUsePayload.STREAM_CODEC, ToolUseClient::handle);
+        event.registrar("1").playToClient(
+                CombatStatePayload.TYPE, CombatStatePayload.STREAM_CODEC, CombatStateClient::handle);
     }
 }

@@ -11,6 +11,8 @@ import dev.bettercoppergolemsorting.state.normal.DeliveringState;
 import dev.bettercoppergolemsorting.state.normal.IdleState;
 import dev.bettercoppergolemsorting.state.normal.PickupState;
 import dev.bettercoppergolemsorting.state.normal.SortingState;
+import dev.bettercoppergolemsorting.network.CombatStatePayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.EnumMap;
 import java.util.Map;
 import net.minecraft.server.level.ServerLevel;
@@ -56,6 +58,7 @@ public final class GolemStateMachine {
         }
         running = true;
         stateEnteredAt = gameTime;
+        syncState(golem, state);
         handler(state).onEnter(this, level, golem, gameTime);
     }
 
@@ -73,6 +76,7 @@ public final class GolemStateMachine {
         handler(state).onExit(this, level, golem, gameTime);
         running = false;
         host.stopAllWork(level, golem, gameTime);
+        syncState(golem, GolemState.IDLE);
     }
 
     /**
@@ -88,6 +92,7 @@ public final class GolemStateMachine {
         previousState = previous;
         state = next;
         stateEnteredAt = gameTime;
+        syncState(golem, next);
         if (dev.bettercoppergolemsorting.SortingConfig.debug()) {
             BetterCopperGolemSorting.LOGGER.info(
                     "Golem {} state {} -> {} at tick {}",
@@ -169,6 +174,11 @@ public final class GolemStateMachine {
 
     public GolemStateHost host() {
         return host;
+    }
+
+    private static void syncState(CopperGolem golem, GolemState state) {
+        PacketDistributor.sendToPlayersTrackingEntity(
+                golem, CombatStatePayload.of(golem.getId(), state));
     }
 
     private GolemStateHandler handler(GolemState value) {

@@ -372,6 +372,12 @@ Phase 2（`fallback: return_to_source`）：
 - `IdleState` 不把借来的武器送进 `DELIVERING`；`FLEE_START` 丢弃主手/副手并清 `WeaponSource`；`ToolUseEvents` 在战斗锁定期间拦截空手右键。
 - 实测：铁剑箱 + 僵尸 `SORTING -> ALERT -> COMBAT -> IDLE`；cargo A 与空手右键拦截尚未单独验收。客户端专用战斗姿势/动画、`FLEE_PLAY_DEAD` 待后续。
 
+## 3b-4b 客户端战斗姿势与同步（已实现）
+
+- 状态同步用自定义 `CombatStatePayload`，由状态机在进入/切换/停止时发给跟踪玩家；客户端 `CombatStateClient` 缓存实体状态，渲染器读取后驱动模型。不把 mod 数据挂到 `CopperGolem`（会触发启动期静态初始化失败）。
+- `COMBAT` 显示主手单臂战斗姿势，攻击时用主手 `swingAnimation` 的正弦进度做专用挥动；`IDLE` 仍显示副手工具单臂托举；`FLEE_START/FLEE_RETREAT/FLEE_PLAY_DEAD/EXIT_FLEE` 复用副手工具抬起姿势。
+- 实测 `SORTING -> ALERT -> COMBAT`，客户端无异常；装死、命中粒子/音效仍待后续。
+
 ## 开发与发布分支
 
 - 版本主线：`<mc_version>-main`，当前为 `26.3-main`；**只有这些版本主线可以发布**。

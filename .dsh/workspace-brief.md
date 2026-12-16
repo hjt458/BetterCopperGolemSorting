@@ -51,7 +51,10 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 | `command/SortingCommand.java` | strategies/courage 命令 | `courageCommand`、`show/set/addCourage` |
 | `event/ToolUseEvents.java` | 副手工具右键触发；战斗锁定期间拦截空手右键 | `onInteract` |
 | `mixin/TransportItemsMixin.java` | 替换目标选择、容器合法性、放下判定、放置实现 | `getTransportTarget`、`isWantedBlock`、`matchesLeavingItemsRequirement`、`putDownItem` |
-| `mixin/CopperGolemModelMixin.java` | 客户端：副手工具的单手托举姿态 | `setupAnim`、`poseHeldItemArmsIfStill` |
+| `mixin/CopperGolemModelMixin.java` | 客户端：副手工具单手托举、COMBAT 主手单臂姿势与正弦挥动 | `setupAnim`、`poseHeldItemArmsIfStill`、`poseCombatArms` |
+| `mixin/CopperGolemRendererMixin.java` / `CopperGolemRenderStateMixin.java` | 每帧把工具使用进度、客户端战斗状态写入渲染状态 | `extractRenderState` |
+| `client/CombatStateClient.java` / `network/CombatStatePayload.java` | 跟踪玩家之间同步高层 GolemState 的 payload 与客户端缓存 | `CombatStatePayload`、`stateFor` |
+| `mixin/ItemInHandLayerMixin.java` | 副手工具朝向微调 | `TOOL_ROT_X/Y/Z` |
 | `mixin/CopperGolemAiMixin.java` | 把 IDLE 的 transport/pickup 换成状态机行为 | `getActivities` |
 | `state/GolemStateBehavior.java` | 3a/3b-2/3b-3/3b-4a 状态机唯一 Brain 行为；手动 tick transport/pickup；外层 ALERT 扫描；维护 active 表与 combat lock | `GolemStateMachine`、`tryStartSorting`、`tryStartPickup`、`AlertWatcher`、`isCombatLocked` |
 | `state/combat/CombatState.java` | 3b-4a 战斗阶段机：找武器→开箱取武器→靠近/攻击→无目标归还；无武器空手 | `onEnter`、`tick` |
@@ -79,6 +82,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-1/3b-2：每个铜傀儡持久 `baseCourage`（出生高斯，范围 -1..1），`/bcgs courage [set|add]` 可查/改；A 自身、B 目标为铜傀儡的敌人、C 环境/友军；ALERT 只认能寻路到铜傀儡的 `Enemy`。
 - 3b-3：ALERT 后按 `combatCourage` 进 `COMBAT`（近战 `doHurtTarget`、20t 冷却）或 `FLEE_START -> FLEE_RETREAT -> EXIT_FLEE`；不做武器搜索/装备/归还，`FLEE_PLAY_DEAD` 占位。
 - 3b-4a：COMBAT 内按阶段找箱子武器、开箱取到主手、靠近攻击、无目标归还原箱；无武器空手战斗；主手非武器 cargo 进入战斗时丢脚下（策略 A，不自动收回）；战斗锁定期间空手右键不丢物品；`IdleState` 不把借来的武器送进 `DELIVERING`。
+- 3b-4b：状态机高层状态通过 `CombatStatePayload` 同步给跟踪玩家；客户端 COMBAT 显示主手单臂战斗姿势并用主手 swing 正弦挥动，FLEE_* 复用副手工具姿势；不改 `CopperGolemState`、不挂实体数据。
 - 按数据包规则把物品分拣到指定容器，避免污染别的策略箱。
 - 空箱/混装箱视为未分类，先到先得；`protect_strategy_containers` 可只填已分类箱。
 - 自动把模组创造栏变成低优先级规则（`auto_modded_tabs`）。
@@ -101,7 +105,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 | 放置规则/槽位 | `PlacementEngine`、`SortingRule` | 保持 `merge_first` 与 `max_per_slot` |
 | 规则文件格式 | `RuleParser`、`RuleLoader` | 校验失败只跳过该文件，不影响其它规则 |
 | 地面拾取 | `PickupGroundItems`、`CopperGolemAiMixin` | 只在 transport 冷却期工作，别和 transport 抢 |
-| 铜傀儡外观/动画 | `mixin/CopperGolemModelMixin`（client） | 只能进 `"client"` mixin 列表；不改 `CopperGolemState`；主手是货物，副手才是工具 |
+| 铜傀儡外观/动画 | `mixin/CopperGolemModelMixin`（client） | 只能进 `"client"` mixin 列表；不改 `CopperGolemState`；主手是货物/战斗武器，副手是工具 |
 | 配置项 | `SortingConfig` | 用户可调数值不要写死在逻辑里 |
 
 ## 约定与坑
@@ -118,6 +122,7 @@ docs/design/combat-state.md       3a+ 状态机完整设计（已评审，3a 已
 - 3b-2 已实机验证：夜晚 C=-0.060、`combat=0.695`；僵尸可寻路时 `IDLE -> ALERT`，威胁离开后 `ALERT -> returnState`；无 `Unregistered memory`/Exception。
 - 3b-3 已实机验证：铁剑 `ALERT -> COMBAT -> IDLE`（约 88 tick 击杀僵尸）；`ALERT -> FLEE_START -> FLEE_RETREAT -> EXIT_FLEE -> IDLE`（400 tick）；补 `ATTACK_DAMAGE` 属性与 `checkMemory` 后无 `Unregistered memory`/属性崩溃。
 - 3b-4a 已实机验证：铁剑箱 + 僵尸 `SORTING -> ALERT -> COMBAT -> IDLE`，无异常；cargo 策略 A 与战斗期空手右键拦截尚未单独验收，武器归还失败/保留日志未触发。
+- 3b-4b 已实机验证：`SORTING -> ALERT -> COMBAT`，payload 客户端无异常；主手战斗姿势可见；装死/命中特效未做。
 
 ## 指纹
-`cc9d5f5`（功能分支 `26.3-feature-state-machine`；3a-3b-4a：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还；3b-4a 策略 A cargo 丢弃、战斗锁定拦截右键；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
+`a862166`（功能分支 `26.3-feature-state-machine`；3a-3b-4b：状态机 + 勇气/威胁/ALERT + 战斗/逃跑 + 武器搜索/归还 + 客户端战斗姿势同步；分支起点 `45498e8`，主线 `26.3-main@ab14777`）
